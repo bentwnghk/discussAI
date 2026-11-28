@@ -5,18 +5,26 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { TranscriptDisplay } from "@/components/discuss/transcript-display";
-import type { AdjustLevel, ContentLevel, DialogueItem } from "@/types";
+import { LearningNotes } from "@/components/discuss/learning-notes";
+import type {
+  AdjustLevel,
+  ContentLevel,
+  DialogueItem,
+  LearningNotes as LearningNotesType,
+} from "@/types";
 import { Headphones, AlertCircle } from "lucide-react";
 
 interface SessionData {
   title: string;
   transcript: DialogueItem[];
+  learningNotes: LearningNotesType;
   audioUrl: string | null;
   audioExpiresAt: string;
   audioExpired: boolean;
   adjustedVersions: {
     level: AdjustLevel;
     transcript: DialogueItem[];
+    learningNotes: LearningNotesType;
     audioExpired: boolean;
   }[];
 }
@@ -77,6 +85,8 @@ export default function ListenPage() {
       )
     : [];
   const transcript = level === "original" ? session?.transcript : adjusted?.transcript;
+  const learningNotes =
+    level === "original" ? session?.learningNotes : adjusted?.learningNotes;
   const expired = level === "original" ? session?.audioExpired : adjusted?.audioExpired;
 
   const audioSrc = `/api/public/audio?code=${encodeURIComponent(submittedCode)}${
@@ -165,6 +175,7 @@ export default function ListenPage() {
             </Card>
 
             <TranscriptDisplay items={transcript} />
+            {learningNotes && <LearningNotes notes={learningNotes} />}
           </>
         )}
       </div>

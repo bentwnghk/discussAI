@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
         id: discussionSessions.id,
         title: discussionSessions.title,
         transcript: discussionSessions.transcript,
+        learningNotes: discussionSessions.learningNotes,
         audioUrl: discussionSessions.audioUrl,
         adjustedVersions: discussionSessions.adjustedVersions,
         createdAt: discussionSessions.createdAt,
@@ -45,12 +46,20 @@ export async function GET(req: NextRequest) {
       const v = adjusted[level];
       if (!v?.audioUrl) return [];
       const expired = Date.now() > new Date(v.createdAt).getTime() + AUDIO_TTL_MS;
-      return [{ level, transcript: v.transcript, audioExpired: expired }];
+      return [
+        {
+          level,
+          transcript: v.transcript,
+          learningNotes: v.learningNotes,
+          audioExpired: expired,
+        },
+      ];
     });
 
     return NextResponse.json({
       title: result.title,
       transcript: result.transcript,
+      learningNotes: result.learningNotes,
       audioUrl: result.audioUrl,
       audioExpiresAt,
       audioExpired: !result.audioUrl || isExpired,
