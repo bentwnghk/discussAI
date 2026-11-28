@@ -653,7 +653,9 @@ export async function generateDocx(
   const normalizedNotes = normalizeLearningNotes(notes);
 
   const baseUrl = appOrigin || "";
-  const listenUrl = accessCode ? `${baseUrl}/listen` : "";
+  const listenUrl = accessCode
+    ? `${baseUrl}/listen?code=${encodeURIComponent(accessCode)}`
+    : "";
 
   const qrBuffer = listenUrl
     ? await QRCode.toBuffer(listenUrl, {

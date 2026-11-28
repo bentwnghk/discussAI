@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -37,6 +37,10 @@ const LEVEL_LABELS: Record<ContentLevel, string> = {
 
 const LEVEL_ORDER: ContentLevel[] = ["simpler", "original", "advanced"];
 
+type SessionResult =
+  | { ok: true; data: SessionData; code: string }
+  | { ok: false; error: string };
+
 export default function ListenPage() {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
@@ -45,37 +49,68 @@ export default function ListenPage() {
   const [submittedCode, setSubmittedCode] = useState("");
   const [level, setLevel] = useState<ContentLevel>("original");
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!code.trim()) return;
+  // Pure data loader — performs no state updates, so it can be safely
+  // awaited from effects and event handlers alike.
+  const loadSession = useCallback(async (rawCode: string): Promise<SessionResult | null> => {
+    const upperCode = rawCode.trim().toUpperCase();
+    if (!upperCode) return null;
 
+    try {
+      const res = await fetch(`/api/public/session?code=${encodeURIComponent(upperCode)}`);
+      if (!res.ok) {
+        const data = await res.json();
+        return { ok: false, error: data.error || "Invalid access code." };
+      }
+      const data = (await res.json()) as SessionData;
+      return { ok: true, data, code: upperCode };
+    } catch {
+      return { ok: false, error: "Failed to fetch session." };
+    }
+  }, []);
+
+  const applyResult = useCallback((result: SessionResult | null) => {
+    setLoading(false);
+    if (!result) return;
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setCode(result.code);
+    setSession(result.data);
+    setSubmittedCode(result.code);
+    setLevel(
+      result.data.audioExpired
+        ? (result.data.adjustedVersions.find((v) => !v.audioExpired)?.level ?? "original")
+        : "original"
+    );
+  }, []);
+
+  // Pre-fill and auto-load when arriving with ?code=XXXX (e.g. from a QR code).
+  useEffect(() => {
+    const urlCode = new URLSearchParams(window.location.search).get("code");
+    if (!urlCode?.trim()) return;
+    let cancelled = false;
+    void loadSession(urlCode).then((result) => {
+      if (!cancelled) applyResult(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loadSession, applyResult]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const upperCode = code.trim().toUpperCase();
+    if (!upperCode) return;
+
+    setCode(upperCode);
     setLoading(true);
     setError(null);
     setSession(null);
     setSubmittedCode("");
     setLevel("original");
 
-    const upperCode = code.trim().toUpperCase();
-
-    try {
-      const res = await fetch(`/api/public/session?code=${encodeURIComponent(upperCode)}`);
-      if (!res.ok) {
-        const data = await res.json();
-        setError(data.error || "Invalid access code.");
-        return;
-      }
-      const data = (await res.json()) as SessionData;
-      setSession(data);
-      setSubmittedCode(upperCode);
-      if (data.audioExpired && data.adjustedVersions.length > 0) {
-        const usable = data.adjustedVersions.find((v) => !v.audioExpired);
-        if (usable) setLevel(usable.level);
-      }
-    } catch {
-      setError("Failed to fetch session.");
-    } finally {
-      setLoading(false);
-    }
+    void loadSession(upperCode).then(applyResult);
   };
 
   const adjusted = session?.adjustedVersions.find((v) => v.level === level);

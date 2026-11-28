@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Clock, Download, KeyRound } from "lucide-react";
@@ -18,10 +19,34 @@ export function AudioPlayer({
   accessCode,
   downloadFileName,
 }: AudioPlayerProps) {
+  const [qr, setQr] = useState<{ code: string; url: string; dataUrl: string } | null>(
+    null
+  );
+
   const expiryLabel = useMemo(() => {
     if (expiryDays == null) return null;
     return `Expires in ${Math.max(0, Math.ceil(expiryDays))} days`;
   }, [expiryDays]);
+
+  useEffect(() => {
+    if (!accessCode) return;
+    const url = `${window.location.origin}/listen?code=${encodeURIComponent(accessCode)}`;
+    let cancelled = false;
+    QRCode.toDataURL(url, {
+      width: 128,
+      margin: 1,
+      color: { dark: "#000000", light: "#FFFFFF" },
+    })
+      .then((dataUrl) => {
+        if (!cancelled) setQr({ code: accessCode, url, dataUrl });
+      })
+      .catch(() => {
+        if (!cancelled) setQr(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accessCode]);
 
   if (!src) return null;
 
@@ -60,12 +85,26 @@ export function AudioPlayer({
           Your browser does not support the audio element.
         </audio>
         {accessCode && (
-          <div className="mt-3 flex items-center gap-2 rounded-md bg-muted px-3 py-2">
-            <KeyRound className="size-4 text-muted-foreground shrink-0" />
-            <span className="text-sm text-muted-foreground">Access Code:</span>
-            <span className="font-mono font-bold tracking-widest text-sm">
-              {accessCode}
-            </span>
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <KeyRound className="size-4 shrink-0 text-muted-foreground" />
+              <span className="shrink-0 text-sm text-muted-foreground">Access Code:</span>
+              <span className="text-sm font-mono font-bold tracking-widest">
+                {accessCode}
+              </span>
+            </div>
+            {qr && qr.code === accessCode && (
+              <a
+                href={qr.url}
+                target="_blank"
+                rel="noreferrer"
+                title="Scan or click to listen"
+                className="shrink-0 rounded bg-white p-0.5"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={qr.dataUrl} alt={`QR code linking to ${qr.url}`} className="size-12" />
+              </a>
+            )}
           </div>
         )}
       </CardContent>
