@@ -78,6 +78,46 @@ export interface DiscussionSession {
   createdAt: Date;
 }
 
+/**
+ * Lightweight projection of a saved session: everything the history list
+ * renders, without the large text/JSONB columns (inputText, transcript,
+ * learningNotes, adjustedVersions) that only the detail page needs.
+ */
+export interface SessionSummary {
+  id: string;
+  title: string;
+  sessionType: SessionType;
+  dialogueMode: string;
+  inputMethod: string;
+  charactersCount: number;
+  ttsCostHKD: number;
+  usedOwnApiKey: boolean;
+  creditsUsed: number | null;
+  adjustmentsCreditsUsed: number;
+  lastAdjustedAt: string | null;
+  createdAt: string;
+}
+
+/**
+ * A saved session with its full content, as shown on the session detail page:
+ * {@link SessionSummary} plus the large text/JSONB columns and a few derived
+ * values.
+ */
+export interface SessionDetail extends SessionSummary {
+  inputText: string | null;
+  transcript: DialogueItem[];
+  learningNotes: LearningNotes;
+  audioUrl: string | null;
+  ttsVoice: string | null;
+  adjustedVersions: AdjustedVersions | null;
+  accessCode: string | null;
+  /** Cost of the original generation: the recorded cost, or today's default. */
+  generationCost: number;
+  /** generationCost plus every level adjustment. */
+  totalCreditsUsed: number;
+  audioExpiresAt: string | null;
+}
+
 export interface GenerateRequest {
   inputMethod: InputMethod;
   dialogueMode: DialogueMode;

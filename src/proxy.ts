@@ -26,5 +26,13 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|logo.png|icon.png|manifest.json|examples).*)"],
+  matcher: [
+    // API routes always pass through here, whatever the path looks like:
+    // some (e.g. /api/audio) rely on this alone for authentication.
+    "/api/:path*",
+    // Everything else except static assets. Those have to reach signed-out
+    // visitors too: redirect them to /login and the service worker and app
+    // icons fail to load, so the app can't be installed from the landing page.
+    "/((?!_next/static|_next/image|manifest.json|examples|sw\\.js|scripts/|.*\\.(?:png|svg|ico|jpe?g|gif|webp|avif|woff2?|ttf|otf)$).*)",
+  ],
 };

@@ -5,8 +5,7 @@ import { discussionSessions } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
 import { unlink } from "fs/promises";
 import path from "path";
-import { getGenerationCost, getResponseCost } from "@/lib/db/credits";
-import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
+import { getSessionDetail } from "@/lib/db/discussion-sessions";
 import type { AdjustedVersions } from "@/types";
 
 const AUDIO_DIR = path.join(process.cwd(), "tmp", "audio");
@@ -22,36 +21,13 @@ export async function GET(
     }
 
     const { id } = await params;
-    const [result] = await db
-      .select()
-      .from(discussionSessions)
-      .where(
-        and(
-          eq(discussionSessions.id, id),
-          eq(discussionSessions.userId, session.user.id)
-        )
-      );
+    const result = await getSessionDetail(id, session.user.id);
 
     if (!result) {
       return NextResponse.json({ error: "Not found." }, { status: 404 });
     }
 
-    const audioExpiresAt = result.audioUrl
-      ? new Date(new Date(result.createdAt).getTime() + AUDIO_TTL_MS).toISOString()
-      : null;
-
-    const baseGenerationCost =
-      result.creditsUsed ??
-      (result.sessionType === "response"
-        ? getResponseCost()
-        : getGenerationCost());
-
-    return NextResponse.json({
-      ...result,
-      generationCost: baseGenerationCost,
-      totalCreditsUsed: baseGenerationCost + result.adjustmentsCreditsUsed,
-      audioExpiresAt,
-    });
+    return NextResponse.json(result);
   } catch (error) {
     console.error("History GET [id] error:", error);
     return NextResponse.json(

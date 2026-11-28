@@ -269,12 +269,15 @@ Manual registration (`register: false`) is used so the app controls when and how
 | __Already installed__ | Prompt hidden (detects `display-mode: standalone` or `navigator.standalone`) |
 | __Dismissed__ | Hidden for current session via `sessionStorage` |
 
-### Middleware Exception
+### Proxy Exception
 
-`manifest.json` is excluded from auth middleware to allow the browser to fetch it unauthenticated:
+Static assets are excluded from the auth proxy (`src/proxy.ts`) so that signed-out visitors can fetch them. The PWA needs them in order to install: the service worker (`/sw.js`), the app icons and the fonts. API routes are matched whatever their path looks like, so a file extension never bypasses authentication:
 
 ```ts
-matcher: ["/((?!_next/static|_next/image|favicon.ico|logo.png|icon.png|manifest.json|examples).*)"]
+matcher: [
+  "/api/:path*",
+  "/((?!_next/static|_next/image|manifest.json|examples|sw\\.js|scripts/|.*\\.(?:png|svg|ico|jpe?g|gif|webp|avif|woff2?|ttf|otf)$).*)",
+]
 ```
 
 ---
@@ -454,7 +457,7 @@ docker compose up --build
 
 ```
 src/
-├── middleware.ts                # Auth middleware (route protection, redirects)
+├── proxy.ts                     # Auth proxy (route protection, redirects)
 ├── app/                        # Next.js App Router
 │   ├── manifest.json           # PWA Web App Manifest
 │   ├── sw.ts                   # Service worker source (Serwist)

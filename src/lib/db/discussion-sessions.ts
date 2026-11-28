@@ -1,0 +1,121 @@
+import { db } from "@/lib/db";
+import { discussionSessions } from "@/lib/db/schema";
+import { eq, and, desc } from "drizzle-orm";
+import { getGenerationCost, getResponseCost } from "@/lib/db/credits";
+import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
+import type {
+  AdjustedVersions,
+  DialogueItem,
+  LearningNotes,
+  SessionDetail,
+  SessionSummary,
+  SessionType,
+} from "@/types";
+
+/**
+ * Only the columns the history list renders. Deliberately excludes inputText,
+ * transcript, learningNotes and adjustedVersions: those can be tens to
+ * hundreds of KB per session and are only needed by the session detail page.
+ */
+const summaryColumns = {
+  id: discussionSessions.id,
+  title: discussionSessions.title,
+  sessionType: discussionSessions.sessionType,
+  dialogueMode: discussionSessions.dialogueMode,
+  inputMethod: discussionSessions.inputMethod,
+  charactersCount: discussionSessions.charactersCount,
+  ttsCostHKD: discussionSessions.ttsCostHKD,
+  usedOwnApiKey: discussionSessions.usedOwnApiKey,
+  creditsUsed: discussionSessions.creditsUsed,
+  adjustmentsCreditsUsed: discussionSessions.adjustmentsCreditsUsed,
+  lastAdjustedAt: discussionSessions.lastAdjustedAt,
+  createdAt: discussionSessions.createdAt,
+};
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Lists a user's sessions, newest first, as lightweight summaries.
+ * Dates are returned as ISO strings so the result is safe to serialize
+ * to JSON or pass from a Server Component to a Client Component.
+ */
+export async function listSessionSummaries(
+  userId: string,
+  sessionType?: SessionType
+): Promise<SessionSummary[]> {
+  const conditions = [eq(discussionSessions.userId, userId)];
+  if (sessionType) {
+    conditions.push(eq(discussionSessions.sessionType, sessionType));
+  }
+
+  const sessions = await db
+    .select(summaryColumns)
+    .from(discussionSessions)
+    .where(conditions.length === 1 ? conditions[0] : and(...conditions))
+    .orderBy(desc(discussionSessions.createdAt));
+
+  return sessions.map((session) => ({
+    ...session,
+    sessionType: session.sessionType as SessionType,
+    lastAdjustedAt: session.lastAdjustedAt?.toISOString() ?? null,
+    createdAt: session.createdAt.toISOString(),
+  }));
+}
+
+/**
+ * One of the user's sessions with its full content, or null when there is no
+ * such session for that user. Shared by the session detail page and its API
+ * route so both compute the derived cost and audio-expiry fields identically.
+ */
+export async function getSessionDetail(
+  id: string,
+  userId: string
+): Promise<SessionDetail | null> {
+  // A malformed id would otherwise reach the uuid comparison and fail there.
+  if (!UUID_PATTERN.test(id)) return null;
+
+  const [session] = await db
+    .select()
+    .from(discussionSessions)
+    .where(
+      and(
+        eq(discussionSessions.id, id),
+        eq(discussionSessions.userId, userId)
+      )
+    );
+
+  if (!session) return null;
+
+  const generationCost =
+    session.creditsUsed ??
+    (session.sessionType === "response"
+      ? getResponseCost()
+      : getGenerationCost());
+
+  return {
+    id: session.id,
+    title: session.title,
+    sessionType: session.sessionType as SessionType,
+    dialogueMode: session.dialogueMode,
+    inputMethod: session.inputMethod,
+    charactersCount: session.charactersCount,
+    ttsCostHKD: session.ttsCostHKD,
+    usedOwnApiKey: session.usedOwnApiKey,
+    creditsUsed: session.creditsUsed,
+    adjustmentsCreditsUsed: session.adjustmentsCreditsUsed,
+    lastAdjustedAt: session.lastAdjustedAt?.toISOString() ?? null,
+    createdAt: session.createdAt.toISOString(),
+    inputText: session.inputText,
+    transcript: session.transcript as DialogueItem[],
+    learningNotes: session.learningNotes as LearningNotes,
+    audioUrl: session.audioUrl,
+    ttsVoice: session.ttsVoice,
+    adjustedVersions: session.adjustedVersions as AdjustedVersions | null,
+    accessCode: session.accessCode,
+    generationCost,
+    totalCreditsUsed: generationCost + session.adjustmentsCreditsUsed,
+    audioExpiresAt: session.audioUrl
+      ? new Date(session.createdAt.getTime() + AUDIO_TTL_MS).toISOString()
+      : null,
+  };
+}

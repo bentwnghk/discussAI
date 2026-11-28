@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS "discussion_sessions" (
   "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   "userId" UUID NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,
   "title" VARCHAR(500) NOT NULL,
+  "sessionType" VARCHAR(20) NOT NULL DEFAULT 'discussion',
   "dialogueMode" VARCHAR(20) NOT NULL,
   "inputMethod" VARCHAR(20) NOT NULL,
   "inputText" TEXT,

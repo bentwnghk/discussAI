@@ -3,6 +3,7 @@ import { Poppins, Inter } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { auth } from "@/lib/auth";
 import "./globals.css";
 
 const APP_NAME = "Mr.🆖 DiscussAI";
@@ -65,11 +66,16 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Read here so the header and the session-dependent providers know the user
+  // on the first render, instead of starting as "loading" and then fetching
+  // /api/auth/session from the client.
+  const session = await auth();
+
   return (
     <html
       lang="en"
@@ -77,7 +83,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
-        <Providers>
+        <Providers session={session}>
           <Header />
           <main className="flex-1">{children}</main>
           <Footer />

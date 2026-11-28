@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
-import { eq, desc, and } from "drizzle-orm";
 import { getGenerationCost, getResponseCost } from "@/lib/db/credits";
+import { listSessionSummaries } from "@/lib/db/discussion-sessions";
 import { generateUniqueAccessCode } from "@/lib/db/access-code";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
 
@@ -15,18 +15,15 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const sessionType = searchParams.get("sessionType");
+    const sessionTypeParam = searchParams.get("sessionType");
+    const sessionType =
+      sessionTypeParam === "discussion" || sessionTypeParam === "response"
+        ? sessionTypeParam
+        : undefined;
 
-    const conditions = [eq(discussionSessions.userId, session.user.id)];
-    if (sessionType && (sessionType === "discussion" || sessionType === "response")) {
-      conditions.push(eq(discussionSessions.sessionType, sessionType));
-    }
-
-    const sessions = await db
-      .select()
-      .from(discussionSessions)
-      .where(conditions.length === 1 ? conditions[0] : and(...conditions))
-      .orderBy(desc(discussionSessions.createdAt));
+    // Summary columns only: the full rows carry large transcript/notes JSONB
+    // that the history list never renders.
+    const sessions = await listSessionSummaries(session.user.id, sessionType);
 
     return NextResponse.json({ sessions, generationCost: getGenerationCost(), responseCost: getResponseCost() });
   } catch (error) {

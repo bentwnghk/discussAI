@@ -1,0 +1,214 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import { AdjustableContent, type ActiveContent } from "@/components/discuss/adjustable-content";
+import type { SessionDetail as SessionDetailData } from "@/types";
+import { FileText, ArrowLeft } from "lucide-react";
+
+/** ISO strings sort chronologically; "" sorts before every date. */
+const adjustedAt = (session: SessionDetailData) => session.lastAdjustedAt ?? "";
+
+interface SessionDetailProps {
+  /** Fetched on the server so the session is in the first HTML response. */
+  initialSession: SessionDetailData | null;
+  /**
+   * Days until the audio expires (fractional; the audio player rounds up),
+   * measured on the server at render time.
+   */
+  expiryDays: number | null;
+}
+
+export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps) {
+  const [session, setSession] = useState(initialSession);
+  const [activeContent, setActiveContent] = useState<ActiveContent | null>(null);
+  // AdjustableContent reads initialVersions only when it mounts, so bumping
+  // this key remounts it when a refresh brings versions this page started without.
+  const [contentKey, setContentKey] = useState(0);
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  const sessionId = session?.id;
+
+  // The server-rendered session paints immediately, but Next.js reuses that
+  // copy on back/forward navigation. Re-fetch in the background and adopt the
+  // server copy when it knows about a later adjustment than the one on screen.
+  useEffect(() => {
+    if (!sessionId) return;
+    let cancelled = false;
+    async function refresh() {
+      try {
+        const res = await fetch(`/api/history/${sessionId}`);
+        if (!res.ok || cancelled) return;
+        const incoming = (await res.json()) as SessionDetailData;
+        if (cancelled) return;
+        const current = sessionRef.current;
+        // Never replace what is on screen with an older copy.
+        if (!current || adjustedAt(incoming) < adjustedAt(current)) return;
+        const versionsChanged = adjustedAt(incoming) > adjustedAt(current);
+        if (
+          !versionsChanged &&
+          incoming.title === current.title &&
+          incoming.totalCreditsUsed === current.totalCreditsUsed
+        ) {
+          return;
+        }
+        if (versionsChanged) setContentKey((key) => key + 1);
+        setSession(incoming);
+      } catch {
+        // keep the server-rendered copy
+      }
+    }
+    refresh();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
+  // Used as download file names only, so they are never rendered.
+  const downloadStamp = session
+    ? new Date(session.createdAt)
+        .toLocaleString("en-HK", { timeZone: "Asia/Hong_Kong" })
+        .replace(/[/:, ]/g, "-")
+    : null;
+  const audioDownloadBase = downloadStamp
+    ? `Mr.NG-DiscussAI-audio-${downloadStamp}`
+    : undefined;
+  const docxDownloadName = downloadStamp
+    ? `Mr.NG-DiscussAI-notes-${downloadStamp}.docx`
+    : undefined;
+
+  const handleExportDocx = useCallback(async () => {
+    if (!session) return;
+    const exportItems = activeContent?.items ?? session.transcript;
+    const exportNotes = activeContent?.learningNotes ?? session.learningNotes;
+    try {
+      const res = await fetch("/api/export/docx", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transcript: exportItems,
+          learningNotes: exportNotes,
+          title: session.title,
+          extractedText: session.inputText,
+          accessCode: session.accessCode,
+          sessionType: session.sessionType,
+        }),
+      });
+      if (!res.ok) throw new Error("Export failed.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const base = (docxDownloadName || "Mr.NG-DiscussAI-notes.docx").replace(/\.docx$/, "");
+      const levelSuffix = activeContent && activeContent.level !== "original" ? `-${activeContent.level}` : "";
+      a.download = `${base}${levelSuffix}.docx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      // silently fail
+    }
+  }, [session, activeContent, docxDownloadName]);
+
+  if (!session) {
+    return (
+      <div className="container mx-auto px-4 py-8 max-w-5xl">
+        <Card>
+          <CardContent className="py-12 text-center">
+            <p className="text-muted-foreground">Session not found.</p>
+            <Link href="/history">
+              <Button className="mt-4">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back to History
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8 max-w-5xl">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold">{session.title}</h1>
+            {/* Also rendered on the server; suppress in case its ICU formats
+                en-HK dates differently from the browser */}
+            <p className="text-sm text-muted-foreground" suppressHydrationWarning>
+              {new Date(session.lastAdjustedAt ?? session.createdAt).toLocaleString("en-HK", {
+                timeZone: "Asia/Hong_Kong",
+              })}
+              {" | "}
+              {session.usedOwnApiKey
+                ? `HK$${session.ttsCostHKD.toFixed(2)}`
+                : `${session.totalCreditsUsed} credits`}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={handleExportDocx}>
+              <FileText className="mr-2 h-4 w-4" />
+              Export to Word
+            </Button>
+            <Link href="/history">
+              <Button variant="outline">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
+              </Button>
+            </Link>
+          </div>
+        </div>
+
+        <Separator />
+
+        {session.inputText && (
+          <Card>
+            <CardHeader>
+              <CardTitle>📌 Task 任務</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="max-h-64 overflow-y-auto rounded-md bg-muted p-4">
+                <pre className="whitespace-pre-wrap text-sm leading-relaxed font-sans">
+                  {session.inputText}
+                </pre>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <AdjustableContent
+          key={contentKey}
+          sessionId={session.id}
+          sessionType={session.sessionType}
+          items={session.transcript}
+          learningNotes={session.learningNotes}
+          audioSrc={session.audioUrl}
+          voice={session.sessionType === "response" ? session.ttsVoice : null}
+          initialVersions={session.adjustedVersions}
+          accessCode={session.accessCode}
+          expiryDays={expiryDays}
+          audioDownloadBase={audioDownloadBase}
+          onActiveChange={setActiveContent}
+          onAdjustedVersionSaved={({ adjustmentsCreditsUsed, lastAdjustedAt }) =>
+            setSession((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    adjustmentsCreditsUsed,
+                    totalCreditsUsed: prev.generationCost + adjustmentsCreditsUsed,
+                    lastAdjustedAt,
+                  }
+                : prev
+            )
+          }
+        />
+      </div>
+    </div>
+  );
+}

@@ -43,7 +43,7 @@ The project uses **npm** as the primary package manager (Node >= 18).
 
 ```
 src/
-├── middleware.ts                # Auth middleware (route protection, redirects)
+├── proxy.ts                     # Auth proxy (route protection, redirects)
 ├── app/                        # Next.js App Router (Pages, API routes, Layouts)
 │   ├── globals.css             # Tailwind v4 CSS-first config, OKLCH theme variables
 │   ├── layout.tsx              # Root layout (fonts, providers, header/footer)
@@ -148,7 +148,7 @@ scripts/                        # SQL migrations (init-db.sql + incremental migr
 The project uses **next-auth v5 (beta.31)** with **Google OAuth** as the sole provider.
 
 - **`src/lib/auth.ts`**: Full config with `@auth/drizzle-adapter` (PostgreSQL). Session strategy is **JWT** (not database). Includes `ensureCreditsRecord()` callback to grant welcome credits on first sign-in.
-- **`src/middleware.ts`**: Uses NextAuth's `auth()` as middleware. Protects all routes except `/`, `/login`, `/auth/*`, `/api/auth/*`, `/api/stripe/webhook`. Returns 401 JSON for unauthenticated API calls; redirects to `/login` for pages.
+- **`src/proxy.ts`**: Uses NextAuth's `auth()` as the request handler. (Next.js 16 renamed the `middleware` file convention to `proxy`; the old name is deprecated.) Protects every route except the static assets excluded by its matcher and the public routes `/`, `/login`, `/auth/*`, `/listen`, `/api/auth/*`, `/api/stripe/webhook`, `/api/cron/*` and `/api/public/*`. Returns 401 JSON for unauthenticated API calls; redirects to `/login` for pages.
 - **Session**: JWT tokens carry `user.id`. Client-side access via `SessionProvider`.
 
 ---
@@ -231,7 +231,7 @@ API routes are in `src/app/api/`. Key endpoints:
 
 - **Secrets**: Do not hardcode API keys or credentials.
 - **Validation**: Use Zod to validate all external inputs (user input, file uploads, AI responses).
-- **Auth Middleware**: All API routes (except auth/webhook) require authentication. All page routes (except landing/login) redirect unauthenticated users.
+- **Auth Proxy**: All API routes (except auth/webhook) require authentication. All page routes (except landing/login) redirect unauthenticated users. Static assets (service worker, icons, fonts) bypass the proxy so signed-out visitors can install the PWA.
 - **File Serving**: Audio file serving has path traversal protection and 24h TTL.
 - **Destructive Actions**: Avoid `rm -rf` or history rewriting in git unless explicitly requested.
 
