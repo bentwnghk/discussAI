@@ -287,7 +287,7 @@ export function AdjustableContent({
 
       <AudioPlayer
         src={activeAudio}
-        accessCode={content?.level === "original" ? accessCode : null}
+        accessCode={accessCode}
         expiryDays={expiryDays}
         downloadFileName={audioDownloadName}
       />
