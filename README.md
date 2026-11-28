@@ -301,7 +301,7 @@ An admin dashboard for monitoring app usage, purchases, and user activity. Acces
 | Tab | Data | Features |
 | --- | --- | --- |
 | 💰 __Usage__ | All discussion sessions across all users | Search by name/email/title/mode; sort by user, date, title, mode; shows credits consumed or TTS cost |
-| 🛒 __Purchases__ | All Stripe purchases across all users | Sort by user, date, package, amount paid; shows status (completed/pending/failed) |
+| 🛒 __Purchases__ | All Stripe purchases plus monthly credit grants/expiries across all users | Sort by user, date, package, amount paid; purchases show status (completed/pending/failed), monthly rows show granted/expired with signed credits |
 | 🔑 __Sign-ins__ | All user sign-in events | Sort by user or date; shows provider (e.g. google) |
 
 ### Architecture
@@ -538,7 +538,7 @@ src/
 | `/api/user/credits` | GET | Get credit balance (total + monthly portion) |
 | `/api/user/purchases` | GET | Get purchase history |
 | `/api/admin/discussions` | GET | All users' discussions (admin only) |
-| `/api/admin/purchases` | GET | All users' purchases (admin only) |
+| `/api/admin/purchases` | GET | All users' purchases + monthly credit ledger (admin only) |
 | `/api/admin/sign-ins` | GET | All sign-in logs (admin only) |
 | `/api/public/session` | GET | Get session by access code (public) |
 | `/api/public/audio` | GET | Serve audio by access code (public) |

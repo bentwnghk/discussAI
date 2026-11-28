@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { isAdminEmail } from "@/lib/admin";
 import { db } from "@/lib/db";
-import { purchases, users } from "@/lib/db/schema";
-import { desc, asc, sql } from "drizzle-orm";
+import { purchases, users, creditTransactions } from "@/lib/db/schema";
+import { desc, asc, sql, inArray } from "drizzle-orm";
 
 export async function GET(req: NextRequest) {
   try {
@@ -42,7 +42,23 @@ export async function GET(req: NextRequest) {
       .innerJoin(users, sql`${purchases.userId} = ${users.id}`)
       .orderBy(orderFn(orderColumn));
 
-    return NextResponse.json({ purchases: rows });
+    const monthlyLedger = await db
+      .select({
+        id: creditTransactions.id,
+        userName: users.name,
+        email: users.email,
+        type: creditTransactions.type,
+        amount: creditTransactions.amount,
+        monthlyPeriod: creditTransactions.monthlyPeriod,
+        description: creditTransactions.description,
+        createdAt: creditTransactions.createdAt,
+      })
+      .from(creditTransactions)
+      .innerJoin(users, sql`${creditTransactions.userId} = ${users.id}`)
+      .where(inArray(creditTransactions.type, ["monthly_grant", "monthly_reset"]))
+      .orderBy(desc(creditTransactions.createdAt));
+
+    return NextResponse.json({ purchases: rows, monthlyLedger });
   } catch (error) {
     console.error("Admin purchases GET error:", error);
     return NextResponse.json(
