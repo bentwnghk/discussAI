@@ -369,6 +369,21 @@ export async function getUserPurchases(userId: string) {
     .orderBy(sql`${purchases.createdAt} DESC`);
 }
 
+/** Monthly credit grants and expiries, newest first, for the credits page. */
+export async function getUserMonthlyLedger(userId: string) {
+  return db
+    .select()
+    .from(creditTransactions)
+    .where(
+      and(
+        eq(creditTransactions.userId, userId),
+        inArray(creditTransactions.type, ["monthly_grant", "monthly_reset"])
+      )
+    )
+    // type as tie-break: a reset and its re-grant share the same timestamp.
+    .orderBy(sql`${creditTransactions.createdAt} DESC`, creditTransactions.type);
+}
+
 export async function getUserUsageHistory(userId: string) {
   return db
     .select()

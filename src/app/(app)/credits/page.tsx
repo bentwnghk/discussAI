@@ -40,6 +40,29 @@ interface PurchaseRecord {
   createdAt: string;
 }
 
+interface MonthlyLedgerRecord {
+  id: string;
+  /** Credits granted (positive) or discarded at the monthly reset (negative). */
+  amount: number;
+  monthlyPeriod: string | null;
+  type: "monthly_grant" | "monthly_reset";
+  description: string | null;
+  createdAt: string;
+}
+
+/** One row of the Purchase History table: a Stripe purchase or a monthly credit ledger entry. */
+interface HistoryRow {
+  id: string;
+  createdAt: string;
+  label: string;
+  amountHKD: number | null;
+  credits: number;
+  /** Whether `credits` is rendered with a sign and colour (monthly ledger rows). */
+  signed: boolean;
+  status: string;
+  statusVariant: "default" | "secondary" | "destructive" | "outline";
+}
+
 interface UsageRecord {
   id: string;
   amount: number;
@@ -57,6 +80,7 @@ export default function CreditsPage() {
   const [responseCost, setResponseCost] = useState(2);
   const [loading, setLoading] = useState<string | null>(null);
   const [purchases, setPurchases] = useState<PurchaseRecord[]>([]);
+  const [monthlyLedger, setMonthlyLedger] = useState<MonthlyLedgerRecord[]>([]);
   const [transactions, setTransactions] = useState<UsageRecord[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const isSuccess = searchParams.get("success") === "true";
@@ -87,7 +111,10 @@ export default function CreditsPage() {
   useEffect(() => {
     fetch("/api/user/purchases")
       .then((res) => res.json())
-      .then((data) => setPurchases(data.purchases || []))
+      .then((data) => {
+        setPurchases(data.purchases || []);
+        setMonthlyLedger(data.monthlyLedger || []);
+      })
       .catch(() => {});
   }, []);
 
@@ -118,6 +145,31 @@ export default function CreditsPage() {
       setLoading(null);
     }
   }, []);
+
+  // Purchases and monthly credit ledger entries, newest first.
+  const historyRows: HistoryRow[] = [
+    ...purchases.map((p): HistoryRow => ({
+      id: p.id,
+      createdAt: p.createdAt,
+      label: p.planName,
+      amountHKD: p.amountHKD,
+      credits: p.creditsAmount,
+      signed: false,
+      status: p.status,
+      statusVariant:
+        p.status === "completed" ? "default" : p.status === "pending" ? "secondary" : "destructive",
+    })),
+    ...monthlyLedger.map((m): HistoryRow => ({
+      id: m.id,
+      createdAt: m.createdAt,
+      label: m.description || (m.type === "monthly_grant" ? "Monthly credits" : "Monthly credits expired"),
+      amountHKD: null,
+      credits: m.amount,
+      signed: true,
+      status: m.type === "monthly_grant" ? "granted" : "expired",
+      statusVariant: m.type === "monthly_grant" ? "secondary" : "outline",
+    })),
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -264,7 +316,7 @@ export default function CreditsPage() {
         })}
       </div>
 
-      {(transactions.length > 0 || purchases.length > 0) && (
+      {(transactions.length > 0 || historyRows.length > 0) && (
         <>
           <Separator className="my-8" />
           <div>
@@ -340,9 +392,9 @@ export default function CreditsPage() {
               </TabsContent>
 
               <TabsContent value="purchases" className="mt-4">
-                {purchases.length === 0 ? (
+                {historyRows.length === 0 ? (
                   <p className="text-sm text-muted-foreground py-6 text-center">
-                    No purchases yet.
+                    No purchases or monthly credits yet.
                   </p>
                 ) : (
                   <div className="rounded-md border max-h-[400px] overflow-auto">
@@ -357,10 +409,10 @@ export default function CreditsPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {purchases.map((p) => (
-                          <tr key={p.id} className="border-b last:border-0">
+                        {historyRows.map((row) => (
+                          <tr key={row.id} className="border-b last:border-0">
                             <td className="p-3">
-                              {new Date(p.createdAt).toLocaleDateString("en-HK", {
+                              {new Date(row.createdAt).toLocaleDateString("en-HK", {
                                 timeZone: "Asia/Hong_Kong",
                                 year: "numeric",
                                 month: "short",
@@ -368,21 +420,25 @@ export default function CreditsPage() {
                               })}
                             </td>
                             <td className="p-3">
-                              {p.planName}
+                              {row.label}
                             </td>
-                            <td className="p-3 text-right">HK${p.amountHKD}</td>
-                            <td className="p-3 text-right">{p.creditsAmount}</td>
                             <td className="p-3 text-right">
-                              <Badge
-                                variant={
-                                  p.status === "completed"
-                                    ? "default"
-                                    : p.status === "pending"
-                                      ? "secondary"
-                                      : "destructive"
-                                }
-                              >
-                                {p.status}
+                              {row.amountHKD !== null ? `HK$${row.amountHKD}` : "—"}
+                            </td>
+                            <td
+                              className={`p-3 text-right ${
+                                row.signed
+                                  ? row.credits < 0
+                                    ? "text-red-600 dark:text-red-400"
+                                    : "text-green-600 dark:text-green-400"
+                                  : ""
+                              }`}
+                            >
+                              {row.signed && row.credits > 0 ? `+${row.credits}` : row.credits}
+                            </td>
+                            <td className="p-3 text-right">
+                              <Badge variant={row.statusVariant}>
+                                {row.status}
                               </Badge>
                             </td>
                           </tr>

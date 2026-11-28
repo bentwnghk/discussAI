@@ -378,6 +378,7 @@ Users who sign in with a matching email address or domain receive a fixed number
 | ♻️ __Reset__ | Unused monthly credits are discarded at the start of the next month; they never carry over |
 | 🥇 __Spent first__ | Generations consume monthly credits before welcome/purchased credits, so paid credits are never lost |
 | 🔁 __Refunds__ | Refunded credits return to the pool they were taken from |
+| 🧾 __Ledger__ | Grants and expiries appear in the Purchase History tab on the Credits page |
 | 📝 __Changing the list__ | Evaluated at each monthly reset: a newly listed email is granted at its next sign-in; a removed one stops receiving grants the next month (that month's remaining credits are kept) |
 | 💳 __Purchased credits__ | Unaffected by the monthly reset — they carry forward as usual |
 
