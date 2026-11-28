@@ -40,13 +40,16 @@ export async function GET(
       ? new Date(new Date(result.createdAt).getTime() + AUDIO_TTL_MS).toISOString()
       : null;
 
+    const baseGenerationCost =
+      result.creditsUsed ??
+      (result.sessionType === "response"
+        ? getResponseCost()
+        : getGenerationCost());
+
     return NextResponse.json({
       ...result,
-      generationCost:
-        result.creditsUsed ??
-        (result.sessionType === "response"
-          ? getResponseCost()
-          : getGenerationCost()),
+      generationCost: baseGenerationCost,
+      totalCreditsUsed: baseGenerationCost + result.adjustmentsCreditsUsed,
       audioExpiresAt,
     });
   } catch (error) {

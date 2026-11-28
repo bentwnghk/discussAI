@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
@@ -51,17 +51,32 @@ export async function POST(
       [version.level]: version,
     };
 
-    await db
+    // Accumulate the credits consumed by this adjustment generation so the
+    // session's total cost reflects the original generation plus every
+    // adjusted version (creditsUsed stays as the original generation's cost).
+    const adjustmentCredits =
+      parsed.data.creditsUsed === undefined
+        ? 0
+        : Math.max(0, Math.trunc(parsed.data.creditsUsed));
+
+    const [updated] = await db
       .update(discussionSessions)
-      .set({ adjustedVersions })
+      .set({
+        adjustedVersions,
+        adjustmentsCreditsUsed: sql`${discussionSessions.adjustmentsCreditsUsed} + ${adjustmentCredits}`,
+      })
       .where(
         and(
           eq(discussionSessions.id, id),
           eq(discussionSessions.userId, session.user.id)
         )
-      );
+      )
+      .returning({ adjustmentsCreditsUsed: discussionSessions.adjustmentsCreditsUsed });
 
-    return NextResponse.json({ adjustedVersions });
+    return NextResponse.json({
+      adjustedVersions,
+      adjustmentsCreditsUsed: updated?.adjustmentsCreditsUsed ?? 0,
+    });
   } catch (error) {
     console.error("History adjusted POST error:", error);
     return NextResponse.json(

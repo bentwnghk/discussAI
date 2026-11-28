@@ -47,6 +47,7 @@ interface HistoryItem {
   ttsCostHKD: number;
   usedOwnApiKey: boolean;
   creditsUsed: number | null;
+  adjustmentsCreditsUsed: number;
   createdAt: string;
 }
 
@@ -291,10 +292,11 @@ export default function HistoryPage() {
                         {!item.usedOwnApiKey && (
                           <Badge variant="outline" className="gap-1">
                             <Coins className="h-3 w-3" />
-                            {item.creditsUsed ??
+                            {(item.creditsUsed ??
                               (item.sessionType === "response"
                                 ? responseCost
-                                : generationCost)}
+                                : generationCost)) +
+                              (item.adjustmentsCreditsUsed ?? 0)}
                           </Badge>
                         )}
                         {item.usedOwnApiKey && (

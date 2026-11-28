@@ -87,6 +87,7 @@ export const saveAdjustedVersionSchema = z.object({
     .regex(/^\/api\/audio\/[A-Za-z0-9-]+\.mp3$/)
     .nullable(),
   charactersCount: z.number().int().min(0),
+  creditsUsed: z.number().min(0).optional(),
 });
 
 export const questionExtractionSchema = z.object({

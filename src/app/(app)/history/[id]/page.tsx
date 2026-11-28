@@ -33,6 +33,8 @@ interface SessionData {
   ttsCostHKD: number;
   usedOwnApiKey: boolean;
   generationCost: number;
+  adjustmentsCreditsUsed: number;
+  totalCreditsUsed: number;
   createdAt: string;
 }
 
@@ -145,7 +147,7 @@ export default function SessionDetailPage() {
               {" | "}
               {session.usedOwnApiKey
                 ? `HK$${session.ttsCostHKD.toFixed(2)}`
-                : `${session.generationCost} credits`}
+                : `${session.totalCreditsUsed} credits`}
             </p>
           </div>
           <div className="flex gap-2">
@@ -191,6 +193,17 @@ export default function SessionDetailPage() {
           expiryDays={expiryDays}
           audioDownloadBase={audioDownloadBase}
           onActiveChange={setActiveContent}
+          onAdjustmentsCreditsUsed={(adjustmentsCreditsUsed) =>
+            setSession((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    adjustmentsCreditsUsed,
+                    totalCreditsUsed: prev.generationCost + adjustmentsCreditsUsed,
+                  }
+                : prev
+            )
+          }
         />
       </div>
     </div>

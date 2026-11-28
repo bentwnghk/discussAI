@@ -39,6 +39,7 @@ interface AdjustableContentProps {
   expiryDays?: number | null;
   audioDownloadBase?: string;
   onActiveChange?: (active: ActiveContent) => void;
+  onAdjustmentsCreditsUsed?: (adjustmentsCreditsUsed: number) => void;
 }
 
 const LEVEL_LABELS: Record<ContentLevel, { label: string; hint: string }> = {
@@ -61,6 +62,7 @@ export function AdjustableContent({
   expiryDays,
   audioDownloadBase,
   onActiveChange,
+  onAdjustmentsCreditsUsed,
 }: AdjustableContentProps) {
   const { refreshBalance } = useCredits();
   const [versions, setVersions] = useState<AdjustedVersions>(initialVersions ?? {});
@@ -161,14 +163,21 @@ export function AdjustableContent({
             learningNotes: data.learningNotes,
             audioUrl: savedAudioUrl,
             charactersCount: data.charactersCount,
+            creditsUsed: data.creditsConsumed,
           }),
         });
         if (!saveRes.ok) throw new Error("Failed to save the adjusted version.");
-        const saved = (await saveRes.json()) as { adjustedVersions: AdjustedVersions };
+        const saved = (await saveRes.json()) as {
+          adjustedVersions: AdjustedVersions;
+          adjustmentsCreditsUsed?: number;
+        };
 
         setLocalAudio((prev) => ({ ...prev, [level]: URL.createObjectURL(blob) }));
         setVersions(saved.adjustedVersions);
         setActive(level);
+        if (typeof saved.adjustmentsCreditsUsed === "number") {
+          onAdjustmentsCreditsUsed?.(saved.adjustmentsCreditsUsed);
+        }
         setProgress(100);
         toast.success(
           level === "simpler" ? "Simpler version ready!" : "Advanced version ready!"
@@ -189,7 +198,7 @@ export function AdjustableContent({
         setBusyLevel(null);
       }
     },
-    [sessionId, voice, refreshBalance]
+    [sessionId, voice, refreshBalance, onAdjustmentsCreditsUsed]
   );
 
   const handleSelect = (level: ContentLevel) => {

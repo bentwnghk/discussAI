@@ -243,7 +243,7 @@ API routes are in `src/app/api/`. Key endpoints:
 - **Follow Patterns**: If adding a new component, look at existing components in the appropriate `src/components/` subdirectory for reference implementations.
 - **Keep it Focused**: Make small, cohesive changes. Avoid unrelated refactors.
 - **Validate**: Run `npm run lint` and `npm run build` to ensure your changes don't break the build.
-- **Database Changes**: If modifying database schema, update `src/lib/db/schema.ts` and run `npm run db:generate` to create a migration. Also add a SQL migration in `scripts/` following the existing naming convention.
+- **Database Changes**: If modifying database schema, update `src/lib/db/schema.ts` and run `npm run db:generate` to create a migration. Also add a SQL migration in `scripts/` following the existing naming convention. **Every time a new SQL migration script is added to `scripts/`, `scripts/init-db.sql` must be updated too** (same schema change applied to the fresh-install DDL), because Docker initializes brand-new database volumes from `init-db.sql` only — it does not run the incremental migration scripts.
 - **API Routes**: New API routes should follow existing patterns — use Zod for input validation, Drizzle ORM for database access, and proper error handling with appropriate HTTP status codes.
 - **Communication**: Summarize what changed, where, and why. Call out tradeoffs, assumptions, and known limitations. If validation could not be run, say so explicitly.
 - **Clarity**: Prefer clarity and simplicity over cleverness. Preserve existing behavior unless the task explicitly requires changes.

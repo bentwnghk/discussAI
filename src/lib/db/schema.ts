@@ -76,6 +76,7 @@ export const discussionSessions = pgTable("discussion_sessions", {
   ttsCostHKD: real("ttsCostHKD").notNull().default(0),
   usedOwnApiKey: boolean("usedOwnApiKey").notNull().default(false),
   creditsUsed: integer("creditsUsed"),
+  adjustmentsCreditsUsed: integer("adjustmentsCreditsUsed").notNull().default(0),
   createdAt: timestamp("createdAt", { mode: "date" }).defaultNow().notNull(),
 });
 
