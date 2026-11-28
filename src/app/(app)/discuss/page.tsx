@@ -59,7 +59,7 @@ export default function DiscussPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [topicText, setTopicText] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
-  const [thinkingMode, setThinkingMode] = useState<ThinkingMode>("quick");
+  const [thinkingMode, setThinkingMode] = useState<ThinkingMode>("guided");
   const [isPreparingWizard, setIsPreparingWizard] = useState(false);
   const [wizardData, setWizardData] = useState<WizardPromptsResponse | null>(null);
   const [progress, setProgress] = useState(0);

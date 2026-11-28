@@ -28,13 +28,13 @@ interface ModeToggleProps {
 
 export function ModeToggle({ value, onChange, disabled }: ModeToggleProps) {
   const options: { value: ThinkingMode; title: string; desc: string; icon: string }[] = [
-    { value: "quick", title: "Quick mode", desc: "AI writes it all for you right away", icon: "⚡" },
     {
       value: "guided",
       title: "Guided mode",
       desc: "Share your own ideas first, then AI helps you grow them",
       icon: "🌱",
     },
+    { value: "quick", title: "Quick mode", desc: "AI writes it all for you right away", icon: "⚡" },
   ];
   return (
     <div role="radiogroup" aria-label="Mode" className="grid gap-3 sm:grid-cols-2">

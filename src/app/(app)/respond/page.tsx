@@ -78,7 +78,7 @@ export default function RespondPage() {
   const [topicText, setTopicText] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [isPreparing, setIsPreparing] = useState(false);
-  const [thinkingMode, setThinkingMode] = useState<ThinkingMode>("quick");
+  const [thinkingMode, setThinkingMode] = useState<ThinkingMode>("guided");
   const [wizardData, setWizardData] = useState<WizardPromptsResponse | null>(null);
   const [wizardQuestion, setWizardQuestion] = useState<string | null>(null);
 
