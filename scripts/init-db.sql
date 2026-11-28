@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS "discussion_sessions" (
   "transcript" JSONB NOT NULL,
   "learningNotes" JSONB NOT NULL,
   "audioUrl" TEXT,
+  "ttsVoice" VARCHAR(100),
+  "adjustedVersions" JSONB,
   "accessCode" VARCHAR(8) UNIQUE,
   "charactersCount" INTEGER NOT NULL DEFAULT 0,
   "ttsCostHKD" REAL NOT NULL DEFAULT 0,

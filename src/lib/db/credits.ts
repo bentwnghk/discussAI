@@ -14,6 +14,17 @@ export function getResponseCost() {
   return RESPONSE_COST;
 }
 
+export function getAdjustCost(sessionType: "discussion" | "response") {
+  const override = parseInt(
+    (sessionType === "response"
+      ? process.env.ADJUST_RESPONSE_COST
+      : process.env.ADJUST_COST) || "",
+    10
+  );
+  if (Number.isFinite(override) && override >= 0) return override;
+  return sessionType === "response" ? RESPONSE_COST : GENERATION_COST;
+}
+
 export function getWelcomeCredits() {
   return WELCOME_CREDITS;
 }

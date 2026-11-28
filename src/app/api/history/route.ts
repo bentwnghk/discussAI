@@ -59,6 +59,7 @@ export async function POST(req: NextRequest) {
       ttsCostHKD,
       usedOwnApiKey,
       creditsUsed,
+      ttsVoice,
     } = body;
 
     const [newSession] = await db
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
         transcript,
         learningNotes,
         audioUrl: audioUrl || null,
+        ttsVoice: typeof ttsVoice === "string" && ttsVoice ? ttsVoice.slice(0, 100) : null,
         accessCode: await generateUniqueAccessCode(),
         charactersCount: charactersCount || 0,
         ttsCostHKD: ttsCostHKD || 0,

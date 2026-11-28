@@ -20,6 +20,9 @@ export type InputMethod = "Upload Files" | "Enter Topic";
 export type SessionType = "discussion" | "response";
 export type VoiceOption = string;
 
+export type AdjustLevel = "simpler" | "advanced";
+export type ContentLevel = "original" | AdjustLevel;
+
 export interface DialogueItem {
   text: string;
   speaker: Speaker | "Speaker";
@@ -29,6 +32,26 @@ export interface LearningNotes {
   ideas: string;
   language: string;
   communication_strategies: string;
+}
+
+export interface AdjustedVersion {
+  level: AdjustLevel;
+  transcript: DialogueItem[];
+  learningNotes: LearningNotes;
+  audioUrl: string | null;
+  charactersCount: number;
+  createdAt: string;
+}
+
+export type AdjustedVersions = Partial<Record<AdjustLevel, AdjustedVersion>>;
+
+export interface AdjustResponse {
+  items: DialogueItem[];
+  learningNotes: LearningNotes;
+  charactersCount: number;
+  generationId: string | null;
+  usedOwnApiKey: boolean;
+  creditsConsumed: number;
 }
 
 export interface Dialogue {

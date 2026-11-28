@@ -3,8 +3,9 @@ import { readdir, stat, unlink } from "fs/promises";
 import path from "path";
 import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
-import { isNotNull, sql } from "drizzle-orm";
+import { isNotNull, or, sql } from "drizzle-orm";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
+import type { AdjustedVersions } from "@/types";
 
 const AUDIO_DIR = path.join(process.cwd(), "tmp", "audio");
 
@@ -38,19 +39,40 @@ export async function POST(req: NextRequest) {
         .select({
           id: discussionSessions.id,
           audioUrl: discussionSessions.audioUrl,
+          adjustedVersions: discussionSessions.adjustedVersions,
         })
         .from(discussionSessions)
-        .where(isNotNull(discussionSessions.audioUrl));
+        .where(
+          or(
+            isNotNull(discussionSessions.audioUrl),
+            isNotNull(discussionSessions.adjustedVersions)
+          )
+        );
+
+      const isExpired = (url: string | null | undefined) => {
+        const filename = url?.split("/").pop();
+        return !!filename && expiredFilenames.has(filename);
+      };
 
       for (const session of sessionsWithAudio) {
-        if (!session.audioUrl) continue;
-        const filename = session.audioUrl.split("/").pop();
-        if (filename && expiredFilenames.has(filename)) {
-          await db
-            .update(discussionSessions)
-            .set({ audioUrl: null })
-            .where(sql`${discussionSessions.id} = ${session.id}`);
+        const adjusted = (session.adjustedVersions as AdjustedVersions | null) ?? {};
+        let adjustedChanged = false;
+        for (const version of Object.values(adjusted)) {
+          if (version && isExpired(version.audioUrl)) {
+            version.audioUrl = null;
+            adjustedChanged = true;
+          }
         }
+        const originalExpired = isExpired(session.audioUrl);
+        if (!originalExpired && !adjustedChanged) continue;
+
+        await db
+          .update(discussionSessions)
+          .set({
+            ...(originalExpired ? { audioUrl: null } : {}),
+            ...(adjustedChanged ? { adjustedVersions: adjusted } : {}),
+          })
+          .where(sql`${discussionSessions.id} = ${session.id}`);
       }
     }
 

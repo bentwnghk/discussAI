@@ -52,6 +52,43 @@ export const individualResponseSchema = z.object({
   learning_notes: learningNotesSchema,
 });
 
+export const adjustedContentSchema = z.object({
+  scratchpad: z.string(),
+  items: z
+    .array(
+      z.object({
+        text: z.string().min(1),
+        speaker: z.enum([...speakerSchema.options, ...responseSpeakerSchema.options]),
+      })
+    )
+    .min(2),
+  learning_notes: learningNotesSchema,
+});
+
+export const adjustLevelSchema = z.enum(["simpler", "advanced"]);
+
+export const saveAdjustedVersionSchema = z.object({
+  level: adjustLevelSchema,
+  transcript: z
+    .array(
+      z.object({
+        text: z.string().min(1),
+        speaker: z.enum([...speakerSchema.options, ...responseSpeakerSchema.options]),
+      })
+    )
+    .min(1),
+  learningNotes: z.object({
+    ideas: z.string(),
+    language: z.string(),
+    communication_strategies: z.string(),
+  }),
+  audioUrl: z
+    .string()
+    .regex(/^\/api\/audio\/[A-Za-z0-9-]+\.mp3$/)
+    .nullable(),
+  charactersCount: z.number().int().min(0),
+});
+
 export const questionExtractionSchema = z.object({
   questions: z.array(z.string()),
 });

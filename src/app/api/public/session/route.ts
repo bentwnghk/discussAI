@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
+import type { AdjustedVersions, AdjustLevel } from "@/types";
 
 export async function GET(req: NextRequest) {
   try {
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
         title: discussionSessions.title,
         transcript: discussionSessions.transcript,
         audioUrl: discussionSessions.audioUrl,
+        adjustedVersions: discussionSessions.adjustedVersions,
         createdAt: discussionSessions.createdAt,
       })
       .from(discussionSessions)
@@ -27,7 +29,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Invalid access code." }, { status: 404 });
     }
 
-    if (!result.audioUrl) {
+    const adjusted = (result.adjustedVersions as AdjustedVersions | null) ?? {};
+    const hasAdjustedAudio = Object.values(adjusted).some((v) => v?.audioUrl);
+
+    if (!result.audioUrl && !hasAdjustedAudio) {
       return NextResponse.json({ error: "No audio available for this session." }, { status: 404 });
     }
 
@@ -36,12 +41,20 @@ export async function GET(req: NextRequest) {
     ).toISOString();
     const isExpired = Date.now() > new Date(audioExpiresAt).getTime();
 
+    const versions = (["simpler", "advanced"] as AdjustLevel[]).flatMap((level) => {
+      const v = adjusted[level];
+      if (!v?.audioUrl) return [];
+      const expired = Date.now() > new Date(v.createdAt).getTime() + AUDIO_TTL_MS;
+      return [{ level, transcript: v.transcript, audioExpired: expired }];
+    });
+
     return NextResponse.json({
       title: result.title,
       transcript: result.transcript,
       audioUrl: result.audioUrl,
       audioExpiresAt,
-      audioExpired: isExpired,
+      audioExpired: !result.audioUrl || isExpired,
+      adjustedVersions: versions,
     });
   } catch (error) {
     console.error("Public session GET error:", error);

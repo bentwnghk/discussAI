@@ -1,0 +1,72 @@
+import { NextRequest, NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
+import { auth } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { discussionSessions } from "@/lib/db/schema";
+import { saveAdjustedVersionSchema } from "@/lib/ai/schemas";
+import { normalizeLearningNotes } from "@/lib/ai/notes-formatter";
+import type { AdjustedVersion, AdjustedVersions } from "@/types";
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const parsed = saveAdjustedVersionSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    }
+
+    const { id } = await params;
+    const [existing] = await db
+      .select({ adjustedVersions: discussionSessions.adjustedVersions })
+      .from(discussionSessions)
+      .where(
+        and(
+          eq(discussionSessions.id, id),
+          eq(discussionSessions.userId, session.user.id)
+        )
+      );
+
+    if (!existing) {
+      return NextResponse.json({ error: "Not found." }, { status: 404 });
+    }
+
+    const version: AdjustedVersion = {
+      level: parsed.data.level,
+      transcript: parsed.data.transcript,
+      learningNotes: normalizeLearningNotes(parsed.data.learningNotes),
+      audioUrl: parsed.data.audioUrl,
+      charactersCount: parsed.data.charactersCount,
+      createdAt: new Date().toISOString(),
+    };
+
+    const adjustedVersions: AdjustedVersions = {
+      ...((existing.adjustedVersions as AdjustedVersions | null) ?? {}),
+      [version.level]: version,
+    };
+
+    await db
+      .update(discussionSessions)
+      .set({ adjustedVersions })
+      .where(
+        and(
+          eq(discussionSessions.id, id),
+          eq(discussionSessions.userId, session.user.id)
+        )
+      );
+
+    return NextResponse.json({ adjustedVersions });
+  } catch (error) {
+    console.error("History adjusted POST error:", error);
+    return NextResponse.json(
+      { error: "Failed to save adjusted version." },
+      { status: 500 }
+    );
+  }
+}

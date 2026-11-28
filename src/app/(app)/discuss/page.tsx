@@ -11,9 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { FileUpload } from "@/components/discuss/file-upload";
-import { TranscriptDisplay } from "@/components/discuss/transcript-display";
-import { LearningNotes } from "@/components/discuss/learning-notes";
-import { AudioPlayer } from "@/components/discuss/audio-player";
+import { AdjustableContent, type ActiveContent } from "@/components/discuss/adjustable-content";
 import type {
   InputMethod,
   DialogueMode,
@@ -75,6 +73,8 @@ export default function DiscussPage() {
   const [usedOwnApiKey, setUsedOwnApiKey] = useState(false);
   const [creditsConsumed, setCreditsConsumed] = useState(0);
   const [accessCode, setAccessCode] = useState<string | null>(null);
+  const [savedSessionId, setSavedSessionId] = useState<string | null>(null);
+  const [activeContent, setActiveContent] = useState<ActiveContent | null>(null);
   const [expiryDays, setExpiryDays] = useState<number | null>(null);
   const [generatedTimestamp, setGeneratedTimestamp] = useState<string | null>(null);
 
@@ -109,6 +109,8 @@ export default function DiscussPage() {
     }
 
     setIsGenerating(true);
+    setSavedSessionId(null);
+    setActiveContent(null);
     setProgress(5);
     setProgressLabel("Preparing files...");
     setGeneratingStage(null);
@@ -340,6 +342,7 @@ export default function DiscussPage() {
         });
         if (saveRes.ok) {
           const saved = await saveRes.json();
+          if (saved.id) setSavedSessionId(saved.id);
           if (saved.accessCode) setAccessCode(saved.accessCode);
           if (saved.audioExpiresAt) {
             setExpiryDays((new Date(saved.audioExpiresAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
@@ -399,14 +402,16 @@ export default function DiscussPage() {
   }, [inputMethod, dialogueMode, files, topicText, refreshBalance, startElapsedTimer, stopElapsedTimer]);
 
   const handleExportDocx = useCallback(async () => {
-    if (!dialogueItems.length || !learningNotes) return;
+    const exportItems = activeContent?.items ?? dialogueItems;
+    const exportNotes = activeContent?.learningNotes ?? learningNotes;
+    if (!exportItems.length || !exportNotes) return;
     try {
       const res = await fetch("/api/export/docx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          transcript: dialogueItems,
-          learningNotes,
+          transcript: exportItems,
+          learningNotes: exportNotes,
           title: sessionTitle,
           extractedText,
           accessCode,
@@ -417,17 +422,18 @@ export default function DiscussPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Mr.NG-DiscussAI-notes-${generatedTimestamp || "unknown"}.docx`;
+      const levelSuffix = activeContent && activeContent.level !== "original" ? `-${activeContent.level}` : "";
+      a.download = `Mr.NG-DiscussAI-notes-${generatedTimestamp || "unknown"}${levelSuffix}.docx`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success("Document downloaded!");
     } catch {
       toast.error("Failed to export document.");
     }
-  }, [dialogueItems, learningNotes, sessionTitle, extractedText, accessCode, generatedTimestamp]);
+  }, [activeContent, dialogueItems, learningNotes, sessionTitle, extractedText, accessCode, generatedTimestamp]);
 
-  const audioDownloadName = generatedTimestamp
-    ? `Mr.NG-DiscussAI-audio-${generatedTimestamp}.mp3`
+  const audioDownloadBase = generatedTimestamp
+    ? `Mr.NG-DiscussAI-audio-${generatedTimestamp}`
     : undefined;
 
   return (
@@ -543,16 +549,18 @@ export default function DiscussPage() {
               </Card>
             )}
 
-            <AudioPlayer
-              src={audioUrl}
+            <AdjustableContent
+              key={savedSessionId ?? "pending"}
+              sessionId={isGenerating ? null : savedSessionId}
+              sessionType="discussion"
+              items={dialogueItems}
+              learningNotes={learningNotes}
+              audioSrc={audioUrl}
               accessCode={accessCode}
               expiryDays={expiryDays}
-              downloadFileName={audioDownloadName}
+              audioDownloadBase={audioDownloadBase}
+              onActiveChange={setActiveContent}
             />
-
-            <TranscriptDisplay items={dialogueItems} />
-
-            {learningNotes && <LearningNotes notes={learningNotes} />}
 
             <div className="flex justify-between items-center">
               <p className="text-sm text-muted-foreground">

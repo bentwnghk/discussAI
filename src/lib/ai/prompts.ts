@@ -1,3 +1,5 @@
+import type { AdjustLevel, LearningNotes, SessionType } from "@/types";
+
 export const SYSTEM_PROMPT_BASE = `You are an English language tutor helping Hong Kong secondary students improve their speaking skills, especially for group discussions in oral exams.
 
 Your task is to take the input text provided and create a realistic group discussion in English between four students (Candidate A, B, C, D) on the topic provided in the input text. Don't worry about the formatting issues or any irrelevant information; your goal is to extract the discussion topic and question prompts as well as any relevant key points or interesting facts from the input text for the group discussion.
@@ -283,6 +285,87 @@ Write all learning notes content in a mix of English and Traditional Chinese to 
   return {
     system: SYSTEM_PROMPT_RESPONSE + JSON_OUTPUT_RULES_RESPONSE,
     user: `${user}\n\n${learningNotesPrompt}`,
+  };
+}
+
+const LEVEL_GUIDANCE: Record<AdjustLevel, string> = {
+  simpler: `TARGET LEVEL: EASIER (approx. CEFR A2–B1) for learners who find the original too difficult.
+Vocabulary:
+- Replace difficult, abstract or low-frequency words with common, everyday words a junior secondary student knows.
+- Avoid idioms, phrasal verbs with unusual meanings, and academic or formal vocabulary. If a topic-specific term is essential, keep it and explain it in plain words right there.
+Sentence structure:
+- Use short, direct sentences (mostly 8–15 words). Prefer one idea per sentence.
+- Prefer simple present/past/future tenses. Avoid long chains of clauses, passive voice, inversion and complex conditionals.
+- Use simple linking words (and, but, because, so, also, first, then).
+Interaction phrases (for discussions) must stay clear and easy to copy, e.g. "What do you think?", "I agree because ...".`,
+  advanced: `TARGET LEVEL: MORE ADVANCED (approx. CEFR B2–C1) for learners who want a challenge and higher exam marks.
+Vocabulary:
+- Use more precise, sophisticated and topic-appropriate vocabulary, natural collocations and some well-chosen idiomatic expressions.
+- Prefer academic/formal-leaning alternatives where they still sound natural when spoken.
+Sentence structure:
+- Use a richer range of structures: relative clauses, participle phrases, concessive and conditional structures (e.g. "Although ...", "Were this to happen, ..."), nominalisation, cleft sentences and varied sentence openers.
+- Mix sentence lengths so the speech still sounds natural and can be delivered aloud smoothly.
+Interaction phrases (for discussions) should be more nuanced and diplomatic, e.g. "That's a compelling point, although I'd argue that ...".`,
+};
+
+export const SYSTEM_PROMPT_ADJUST = `You are an English language tutor helping Hong Kong secondary students at different English proficiency levels.
+
+Your task is to REWRITE an existing spoken English script (a group discussion or an individual response) so that its vocabulary and sentence complexity match a requested level, and then REWRITE its study notes so they match the rewritten script.
+
+Rules for the rewrite:
+- Keep EXACTLY the same ideas, arguments, examples, order and meaning. Only the wording and sentence structure change.
+- Keep the same number of turns and the same speaker for each turn, in the same order.
+- Keep similar overall length (within about ±15%), so the audio duration stays comparable.
+- The result is read aloud and converted to audio: no stage directions, brackets, markdown or emoji.
+- The entire script is in English.`;
+
+export function buildAdjustPrompt(
+  level: AdjustLevel,
+  sessionType: SessionType,
+  items: { text: string; speaker: string }[],
+  notes: LearningNotes,
+  taskText?: string | null
+): { system: string; user: string } {
+  const isResponse = sessionType === "response";
+  const shape = `{
+  "scratchpad": "brief plain-text notes about which words/structures you changed",
+  "items": [
+    { "text": "rewritten turn 1", "speaker": "${isResponse ? "Speaker" : "Candidate A"}" },
+    { "text": "...", "speaker": "..." }
+  ],
+${LEARNING_NOTES_SHAPE}
+}
+"items" must have exactly ${items.length} entries, with the same speakers in the same order as the original script.`;
+
+  const script = items
+    .map((item, i) => `${i + 1}. [${item.speaker}] ${item.text}`)
+    .join("\n");
+
+  const notesCounts = isResponse
+    ? "7-12 vocabulary rows and 3-6 strategies"
+    : "12-15 vocabulary rows and 6-9 strategies";
+
+  const user = `${LEVEL_GUIDANCE[level]}
+
+${taskText ? `<task>\n${taskText}\n</task>\n\n` : ""}<original_script type="${isResponse ? "individual response" : "group discussion"}">
+${script}
+</original_script>
+
+<original_notes>
+${JSON.stringify(notes)}
+</original_notes>
+
+Step 1: Rewrite every turn of the script to the target level, following the rules.
+
+Step 2: Rewrite the three study-note sections (ideas, language, communication_strategies) so they describe the REWRITTEN script:
+- Ideas: same structure and ideas as the original notes, with Traditional Chinese translations.
+- Language: choose useful words/phrases that actually appear in the rewritten script and suit the target level (${notesCounts} in total across the notes, similar to the original). Columns: English | 中文 | Usage Example (use a sentence from the rewritten script).
+- Communication strategies: keep the same strategies as the original notes but quote example phrases from the rewritten script, with Traditional Chinese explanations.
+- Write notes in a mix of English and Traditional Chinese. The English wording inside the notes (explanations, examples) should also be at the target level.${NOTES_FORMAT_RULES}`;
+
+  return {
+    system: SYSTEM_PROMPT_ADJUST + buildJsonOutputRules(shape),
+    user,
   };
 }
 

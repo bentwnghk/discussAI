@@ -6,10 +6,13 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { TranscriptDisplay } from "@/components/discuss/transcript-display";
-import { LearningNotes } from "@/components/discuss/learning-notes";
-import { AudioPlayer } from "@/components/discuss/audio-player";
-import type { DialogueItem, LearningNotes as LearningNotesType, SessionType } from "@/types";
+import { AdjustableContent, type ActiveContent } from "@/components/discuss/adjustable-content";
+import type {
+  AdjustedVersions,
+  DialogueItem,
+  LearningNotes as LearningNotesType,
+  SessionType,
+} from "@/types";
 import { FileText, ArrowLeft } from "lucide-react";
 
 interface SessionData {
@@ -22,6 +25,8 @@ interface SessionData {
   transcript: DialogueItem[];
   learningNotes: LearningNotesType;
   audioUrl: string | null;
+  ttsVoice: string | null;
+  adjustedVersions: AdjustedVersions | null;
   audioExpiresAt: string | null;
   accessCode: string | null;
   charactersCount: number;
@@ -36,8 +41,9 @@ export default function SessionDetailPage() {
   const [session, setSession] = useState<SessionData | null>(null);
   const [loading, setLoading] = useState(true);
   const [audioSrc, setAudioSrc] = useState<string | null>(null);
-  const [audioDownloadName, setAudioDownloadName] = useState<string | undefined>();
+  const [audioDownloadBase, setAudioDownloadBase] = useState<string | undefined>();
   const [expiryDays, setExpiryDays] = useState<number | null>(null);
+  const [activeContent, setActiveContent] = useState<ActiveContent | null>(null);
   const [docxDownloadName, setDocxDownloadName] = useState<string | undefined>();
 
   useEffect(() => {
@@ -53,7 +59,7 @@ export default function SessionDetailPage() {
         }
 
         const timestamp = new Date(data.createdAt).toLocaleString("en-HK", { timeZone: "Asia/Hong_Kong" }).replace(/[/:, ]/g, "-");
-        setAudioDownloadName(`Mr.NG-DiscussAI-audio-${timestamp}.mp3`);
+        setAudioDownloadBase(`Mr.NG-DiscussAI-audio-${timestamp}`);
         setDocxDownloadName(`Mr.NG-DiscussAI-notes-${timestamp}.docx`);
 
         if (data.audioExpiresAt) {
@@ -70,13 +76,15 @@ export default function SessionDetailPage() {
 
   const handleExportDocx = useCallback(async () => {
     if (!session) return;
+    const exportItems = activeContent?.items ?? session.transcript;
+    const exportNotes = activeContent?.learningNotes ?? session.learningNotes;
     try {
       const res = await fetch("/api/export/docx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          transcript: session.transcript,
-          learningNotes: session.learningNotes,
+          transcript: exportItems,
+          learningNotes: exportNotes,
           title: session.title,
           extractedText: session.inputText,
           accessCode: session.accessCode,
@@ -88,13 +96,15 @@ export default function SessionDetailPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = docxDownloadName || "Mr.NG-DiscussAI-notes.docx";
+      const base = (docxDownloadName || "Mr.NG-DiscussAI-notes.docx").replace(/\.docx$/, "");
+      const levelSuffix = activeContent && activeContent.level !== "original" ? `-${activeContent.level}` : "";
+      a.download = `${base}${levelSuffix}.docx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch {
       // silently fail
     }
-  }, [session, docxDownloadName]);
+  }, [session, activeContent, docxDownloadName]);
 
   if (loading) {
     return (
@@ -169,16 +179,19 @@ export default function SessionDetailPage() {
           </Card>
         )}
 
-        <AudioPlayer
-          src={audioSrc}
-          expiryDays={expiryDays}
+        <AdjustableContent
+          sessionId={session.id}
+          sessionType={session.sessionType}
+          items={session.transcript}
+          learningNotes={session.learningNotes}
+          audioSrc={audioSrc}
+          voice={session.sessionType === "response" ? session.ttsVoice : null}
+          initialVersions={session.adjustedVersions}
           accessCode={session.accessCode}
-          downloadFileName={audioDownloadName}
+          expiryDays={expiryDays}
+          audioDownloadBase={audioDownloadBase}
+          onActiveChange={setActiveContent}
         />
-
-        <TranscriptDisplay items={session.transcript} />
-
-        <LearningNotes notes={session.learningNotes} />
       </div>
     </div>
   );

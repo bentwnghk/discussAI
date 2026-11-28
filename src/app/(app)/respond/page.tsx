@@ -12,9 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { FileUpload } from "@/components/discuss/file-upload";
-import { TranscriptDisplay } from "@/components/discuss/transcript-display";
-import { LearningNotes } from "@/components/discuss/learning-notes";
-import { AudioPlayer } from "@/components/discuss/audio-player";
+import { AdjustableContent, type ActiveContent } from "@/components/discuss/adjustable-content";
 import type {
   InputMethod,
   DialogueMode,
@@ -121,6 +119,9 @@ export default function RespondPage() {
   const [usedOwnApiKey, setUsedOwnApiKey] = useState(false);
   const [creditsConsumed, setCreditsConsumed] = useState(0);
   const [accessCode, setAccessCode] = useState<string | null>(null);
+  const [savedSessionId, setSavedSessionId] = useState<string | null>(null);
+  const [savedVoice, setSavedVoice] = useState<string | null>(null);
+  const [activeContent, setActiveContent] = useState<ActiveContent | null>(null);
   const [expiryDays, setExpiryDays] = useState<number | null>(null);
   const [generatedTimestamp, setGeneratedTimestamp] = useState<string | null>(null);
 
@@ -157,6 +158,9 @@ export default function RespondPage() {
     voice: VoiceOption
   ) => {
     setIsGenerating(true);
+    setSavedSessionId(null);
+    setActiveContent(null);
+    setSavedVoice(voice || null);
     setProgress(5);
     setProgressLabel("Connecting to server...");
     setGeneratingStage(null);
@@ -345,6 +349,7 @@ export default function RespondPage() {
             transcript: data.response,
             learningNotes: data.learningNotes,
             audioUrl: savedAudioUrl,
+            ttsVoice: voice || null,
             charactersCount: data.charactersCount,
             ttsCostHKD: data.ttsCostHKD,
             usedOwnApiKey: data.usedOwnApiKey,
@@ -353,6 +358,7 @@ export default function RespondPage() {
         });
         if (saveRes.ok) {
           const saved = await saveRes.json();
+          if (saved.id) setSavedSessionId(saved.id);
           if (saved.accessCode) setAccessCode(saved.accessCode);
           if (saved.audioExpiresAt) {
             setExpiryDays((new Date(saved.audioExpiresAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
@@ -507,14 +513,16 @@ export default function RespondPage() {
   }, [selectedQuestion, extractedText, inputMethod, responseMode, selectedVoice, handleGenerate]);
 
   const handleExportDocx = useCallback(async () => {
-    if (!responseItems.length || !learningNotes) return;
+    const exportItems = activeContent?.items ?? responseItems;
+    const exportNotes = activeContent?.learningNotes ?? learningNotes;
+    if (!exportItems.length || !exportNotes) return;
     try {
       const res = await fetch("/api/export/docx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          transcript: responseItems,
-          learningNotes,
+          transcript: exportItems,
+          learningNotes: exportNotes,
           title: sessionTitle,
           extractedText,
           accessCode,
@@ -526,17 +534,18 @@ export default function RespondPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Mr.NG-DiscussAI-response-${generatedTimestamp || "unknown"}.docx`;
+      const levelSuffix = activeContent && activeContent.level !== "original" ? `-${activeContent.level}` : "";
+      a.download = `Mr.NG-DiscussAI-response-${generatedTimestamp || "unknown"}${levelSuffix}.docx`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success("Document downloaded!");
     } catch {
       toast.error("Failed to export document.");
     }
-  }, [responseItems, learningNotes, sessionTitle, extractedText, accessCode, generatedTimestamp]);
+  }, [activeContent, responseItems, learningNotes, sessionTitle, extractedText, accessCode, generatedTimestamp]);
 
-  const audioDownloadName = generatedTimestamp
-    ? `Mr.NG-DiscussAI-response-${generatedTimestamp}.mp3`
+  const audioDownloadBase = generatedTimestamp
+    ? `Mr.NG-DiscussAI-response-${generatedTimestamp}`
     : undefined;
 
   const isBusy = isGenerating || isPreparing;
@@ -673,16 +682,19 @@ export default function RespondPage() {
               </Card>
             )}
 
-            <AudioPlayer
-              src={audioUrl}
+            <AdjustableContent
+              key={savedSessionId ?? "pending"}
+              sessionId={isGenerating ? null : savedSessionId}
+              sessionType="response"
+              items={responseItems}
+              learningNotes={learningNotes}
+              audioSrc={audioUrl}
+              voice={savedVoice}
               accessCode={accessCode}
               expiryDays={expiryDays}
-              downloadFileName={audioDownloadName}
+              audioDownloadBase={audioDownloadBase}
+              onActiveChange={setActiveContent}
             />
-
-            <TranscriptDisplay items={responseItems} />
-
-            {learningNotes && <LearningNotes notes={learningNotes} />}
 
             <div className="flex justify-between items-center">
               <p className="text-sm text-muted-foreground">

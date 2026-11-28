@@ -7,6 +7,7 @@ import { unlink } from "fs/promises";
 import path from "path";
 import { getGenerationCost, getResponseCost } from "@/lib/db/credits";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
+import type { AdjustedVersions } from "@/types";
 
 const AUDIO_DIR = path.join(process.cwd(), "tmp", "audio");
 
@@ -113,7 +114,10 @@ export async function DELETE(
     const { id } = await params;
 
     const [existing] = await db
-      .select({ audioUrl: discussionSessions.audioUrl })
+      .select({
+        audioUrl: discussionSessions.audioUrl,
+        adjustedVersions: discussionSessions.adjustedVersions,
+      })
       .from(discussionSessions)
       .where(
         and(
@@ -122,8 +126,14 @@ export async function DELETE(
         )
       );
 
-    if (existing?.audioUrl) {
-      const filename = existing.audioUrl.split("/").pop();
+    const audioUrls = [
+      existing?.audioUrl,
+      ...Object.values((existing?.adjustedVersions as AdjustedVersions | null) ?? {}).map(
+        (v) => v?.audioUrl
+      ),
+    ];
+    for (const url of audioUrls) {
+      const filename = url?.split("/").pop();
       if (filename && !filename.includes("..")) {
         await unlink(path.join(AUDIO_DIR, filename)).catch(() => {});
       }

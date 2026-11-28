@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { readFile } from "fs/promises";
 import path from "path";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
+import type { AdjustedVersions } from "@/types";
 
 const AUDIO_DIR = path.join(process.cwd(), "tmp", "audio");
 
@@ -16,20 +17,34 @@ export async function GET(req: NextRequest) {
     }
 
     const [result] = await db
-      .select({ audioUrl: discussionSessions.audioUrl, createdAt: discussionSessions.createdAt })
+      .select({
+        audioUrl: discussionSessions.audioUrl,
+        adjustedVersions: discussionSessions.adjustedVersions,
+        createdAt: discussionSessions.createdAt,
+      })
       .from(discussionSessions)
       .where(eq(discussionSessions.accessCode, code.toUpperCase()))
       .limit(1);
 
-    if (!result?.audioUrl) {
+    const level = req.nextUrl.searchParams.get("level");
+    let audioUrl = result?.audioUrl ?? null;
+    let startedAt = result ? new Date(result.createdAt).getTime() : 0;
+
+    if (result && (level === "simpler" || level === "advanced")) {
+      const version = (result.adjustedVersions as AdjustedVersions | null)?.[level];
+      audioUrl = version?.audioUrl ?? null;
+      startedAt = version ? new Date(version.createdAt).getTime() : 0;
+    }
+
+    if (!audioUrl) {
       return NextResponse.json({ error: "Invalid access code or no audio." }, { status: 404 });
     }
 
-    if (Date.now() - new Date(result.createdAt).getTime() > AUDIO_TTL_MS) {
+    if (Date.now() - startedAt > AUDIO_TTL_MS) {
       return NextResponse.json({ error: "Audio has expired." }, { status: 410 });
     }
 
-    const filename = result.audioUrl.split("/").pop();
+    const filename = audioUrl.split("/").pop();
     if (!filename || filename.includes("..")) {
       return new NextResponse("Forbidden", { status: 403 });
     }

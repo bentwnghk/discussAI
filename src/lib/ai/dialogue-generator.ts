@@ -1,9 +1,16 @@
 import { generateObject } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
-import { dialogueSchema, individualResponseSchema, questionExtractionSchema } from "./schemas";
-import { buildDialoguePrompt, buildIndividualResponsePrompt, QUESTION_EXTRACTION_SYSTEM, buildQuestionExtractionPrompt } from "./prompts";
+import { adjustedContentSchema, dialogueSchema, individualResponseSchema, questionExtractionSchema } from "./schemas";
+import { buildAdjustPrompt, buildDialoguePrompt, buildIndividualResponsePrompt, QUESTION_EXTRACTION_SYSTEM, buildQuestionExtractionPrompt } from "./prompts";
 import { normalizeLearningNotes } from "./notes-formatter";
-import type { Dialogue, DialogueMode } from "@/types";
+import type {
+  AdjustLevel,
+  Dialogue,
+  DialogueItem,
+  DialogueMode,
+  LearningNotes,
+  SessionType,
+} from "@/types";
 
 function getOpenAIClient(apiKey?: string) {
   return createOpenAI({
@@ -174,6 +181,54 @@ export async function generateIndividualResponse(
   });
 
   return { ...object, learning_notes: normalizeLearningNotes(object.learning_notes) };
+}
+
+export async function generateAdjustedContent(
+  params: {
+    level: AdjustLevel;
+    sessionType: SessionType;
+    mode: DialogueMode;
+    items: DialogueItem[];
+    notes: LearningNotes;
+    taskText?: string | null;
+  },
+  apiKey?: string
+): Promise<{ items: DialogueItem[]; learningNotes: LearningNotes }> {
+  const openai = getOpenAIClient(apiKey);
+  const modelId = getModelId(params.mode);
+  const isReasoning = isReasoningModel(modelId);
+  const isResponse = params.sessionType === "response";
+
+  const { system, user } = buildAdjustPrompt(
+    params.level,
+    params.sessionType,
+    params.items,
+    params.notes,
+    params.taskText
+  );
+
+  const { object } = await generateObject({
+    model: openai.chat(modelId),
+    schema: adjustedContentSchema,
+    system,
+    prompt: user,
+    ...(isReasoning ? {} : { temperature: 0.5 }),
+    maxOutputTokens: isReasoning ? 16000 : isResponse ? 4000 : 8000,
+    maxRetries: 2,
+    providerOptions: getReasoningProviderOptions(),
+    experimental_repairText: repairModelText,
+  });
+
+  if (object.items.length !== params.items.length) {
+    throw new Error("The adjusted version did not keep the original structure. Please try again.");
+  }
+
+  const items = object.items.map((item, i) => ({
+    text: item.text,
+    speaker: params.items[i].speaker,
+  }));
+
+  return { items, learningNotes: normalizeLearningNotes(object.learning_notes) };
 }
 
 export async function extractQuestions(
