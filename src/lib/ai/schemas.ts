@@ -93,3 +93,27 @@ export const saveAdjustedVersionSchema = z.object({
 export const questionExtractionSchema = z.object({
   questions: z.array(z.string()),
 });
+
+export const wizardPromptsSchema = z.object({
+  topic: z.string().min(1),
+  context: z.string(),
+  prompts: z
+    .array(
+      z.object({
+        prompt: z.string().min(1),
+        hints: z.array(z.string().min(1)).min(1).max(4),
+      })
+    )
+    .min(1)
+    .max(8),
+});
+
+export const studentIdeasSchema = z
+  .array(
+    z.object({
+      prompt: z.string().max(2000),
+      idea: z.string().trim().min(1).max(4000),
+    })
+  )
+  .min(1)
+  .max(8);

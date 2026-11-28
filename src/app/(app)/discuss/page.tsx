@@ -12,7 +12,10 @@ import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { FileUpload } from "@/components/discuss/file-upload";
 import { AdjustableContent, type ActiveContent } from "@/components/discuss/adjustable-content";
+import { GuidedWizard, ModeToggle, type ThinkingMode } from "@/components/discuss/guided-wizard";
 import type {
+  StudentIdea,
+  WizardPromptsResponse,
   InputMethod,
   DialogueMode,
   DialogueItem,
@@ -56,6 +59,9 @@ export default function DiscussPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [topicText, setTopicText] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [thinkingMode, setThinkingMode] = useState<ThinkingMode>("quick");
+  const [isPreparingWizard, setIsPreparingWizard] = useState(false);
+  const [wizardData, setWizardData] = useState<WizardPromptsResponse | null>(null);
   const [progress, setProgress] = useState(0);
   const [progressLabel, setProgressLabel] = useState("");
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -95,15 +101,16 @@ export default function DiscussPage() {
     setElapsedSeconds(0);
   }, []);
 
-  const handleGenerate = useCallback(async () => {
+  const handleGenerate = useCallback(async (studentIdeas?: StudentIdea[]) => {
     if (
+      !studentIdeas &&
       inputMethod === "Upload Files" &&
       files.length === 0
     ) {
       toast.error("Please upload at least one file.");
       return;
     }
-    if (inputMethod === "Enter Topic" && !topicText.trim()) {
+    if (!studentIdeas && inputMethod === "Enter Topic" && !topicText.trim()) {
       toast.error("Please enter a topic.");
       return;
     }
@@ -119,12 +126,19 @@ export default function DiscussPage() {
 
     try {
       const formData = new FormData();
-      formData.append("inputMethod", inputMethod);
       formData.append("dialogueMode", dialogueMode);
-      if (inputMethod === "Enter Topic") {
+      if (studentIdeas && wizardData) {
+        formData.append("inputMethod", "Enter Topic");
+        formData.append("text", wizardData.extractedText);
+        formData.append("topicLabel", wizardData.titleLabel);
+        formData.append("studentIdeas", JSON.stringify(studentIdeas));
+      } else if (inputMethod === "Enter Topic") {
+        formData.append("inputMethod", inputMethod);
         formData.append("text", topicText);
+      } else {
+        formData.append("inputMethod", inputMethod);
       }
-      if (inputMethod === "Upload Files") {
+      if (!studentIdeas && inputMethod === "Upload Files") {
         const pdfFiles = files.filter(
           (f) =>
             f.type === "application/pdf" ||
@@ -366,6 +380,7 @@ export default function DiscussPage() {
 
       setProgress(100);
       setProgressLabel("Done!");
+      setWizardData(null);
       if (data.usedOwnApiKey) {
         toast.success(
           `Discussion generated! Total cost: HK$${data.ttsCostHKD.toFixed(2)}`
@@ -399,7 +414,59 @@ export default function DiscussPage() {
       stopElapsedTimer();
       setIsGenerating(false);
     }
-  }, [inputMethod, dialogueMode, files, topicText, refreshBalance, startElapsedTimer, stopElapsedTimer]);
+  }, [inputMethod, dialogueMode, files, topicText, wizardData, refreshBalance, startElapsedTimer, stopElapsedTimer]);
+
+  const handleStartWizard = useCallback(async () => {
+    if (inputMethod === "Upload Files" && files.length === 0) {
+      toast.error("Please upload at least one file.");
+      return;
+    }
+    if (inputMethod === "Enter Topic" && !topicText.trim()) {
+      toast.error("Please enter a topic.");
+      return;
+    }
+
+    setIsPreparingWizard(true);
+    try {
+      const formData = new FormData();
+      formData.append("kind", "discussion");
+      formData.append("inputMethod", inputMethod);
+      if (inputMethod === "Enter Topic") {
+        formData.append("text", topicText);
+      } else {
+        for (const f of files) {
+          const isPdf =
+            f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
+          if (!isPdf) {
+            formData.append("files", f);
+            continue;
+          }
+          try {
+            const result = await processPdf(f);
+            formData.append("fileName", result.fileName);
+            if (result.text) {
+              formData.append("preExtractedText", result.text);
+            } else {
+              result.images.forEach((img) => formData.append("files", img));
+            }
+          } catch {
+            formData.append("files", f);
+          }
+        }
+      }
+
+      const res = await fetch("/api/wizard/prompts", { method: "POST", body: formData });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json) {
+        throw new Error(json?.error || "Could not prepare the guided questions.");
+      }
+      setWizardData(json as WizardPromptsResponse);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "An error occurred.");
+    } finally {
+      setIsPreparingWizard(false);
+    }
+  }, [inputMethod, files, topicText]);
 
   const handleExportDocx = useCallback(async () => {
     const exportItems = activeContent?.items ?? dialogueItems;
@@ -446,6 +513,21 @@ export default function DiscussPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
+            {wizardData ? (
+              <GuidedWizard
+                kind="discussion"
+                data={wizardData}
+                isGenerating={isGenerating}
+                onCancel={() => setWizardData(null)}
+                onComplete={(ideas) => handleGenerate(ideas)}
+              />
+            ) : (
+            <>
+            <div>
+              <Label className="mb-2 block">How would you like to work?</Label>
+              <ModeToggle value={thinkingMode} onChange={setThinkingMode} disabled={isGenerating || isPreparingWizard} />
+            </div>
+
             <div>
               <Label className="mb-2 block">Input Method</Label>
               <RadioGroup
@@ -498,6 +580,31 @@ export default function DiscussPage() {
               </RadioGroup>
             </div>
 
+            <Button
+              onClick={() => (thinkingMode === "guided" ? handleStartWizard() : handleGenerate())}
+              disabled={isGenerating || isPreparingWizard}
+              size="lg"
+              className="w-full"
+            >
+              {isGenerating ? (
+                "Generating..."
+              ) : isPreparingWizard ? (
+                "Reading your topic..."
+              ) : thinkingMode === "guided" ? (
+                <>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Start Guided Thinking
+                </>
+              ) : (
+                <>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Generate Discussion
+                </>
+              )}
+            </Button>
+            </>
+            )}
+
             {isGenerating && (
               <div className="space-y-2">
                 <Progress value={progress} />
@@ -511,22 +618,6 @@ export default function DiscussPage() {
                 </p>
               </div>
             )}
-
-            <Button
-              onClick={handleGenerate}
-              disabled={isGenerating}
-              size="lg"
-              className="w-full"
-            >
-              {isGenerating ? (
-                "Generating..."
-              ) : (
-                <>
-                  <Sparkles className="mr-2 h-4 w-4" />
-                  Generate Discussion
-                </>
-              )}
-            </Button>
           </CardContent>
         </Card>
 

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateIndividualResponse } from "@/lib/ai/dialogue-generator";
+import { studentIdeasSchema } from "@/lib/ai/schemas";
+import type { StudentIdea } from "@/types";
 import { auth } from "@/lib/auth";
 import { getUserApiKey } from "@/lib/db/user-api-key";
 import { deductCredits, refundCredits, refundGeneration, getResponseCost } from "@/lib/db/credits";
@@ -65,6 +67,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  let studentIdeas: StudentIdea[] | undefined;
+  if (body.studentIdeas !== undefined) {
+    const result = studentIdeasSchema.safeParse(body.studentIdeas);
+    if (!result.success) {
+      if (creditsDeducted) {
+        await refundCredits(userId, getResponseCost(), "Refund: invalid student ideas");
+      }
+      return NextResponse.json({ error: "Invalid ideas." }, { status: 400 });
+    }
+    studentIdeas = result.data;
+  }
+
   const promptText = question
     ? `Question:\n${question}\n\nSource material:\n${text}`
     : text;
@@ -79,7 +93,7 @@ export async function POST(req: NextRequest) {
         });
 
         const mode = responseMode as "Normal" | "Deeper";
-        const result = await generateIndividualResponse(promptText, mode, apiKey);
+        const result = await generateIndividualResponse(promptText, mode, apiKey, studentIdeas);
 
         sendEvent(controller, {
           type: "progress",

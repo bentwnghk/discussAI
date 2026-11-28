@@ -13,7 +13,10 @@ import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { FileUpload } from "@/components/discuss/file-upload";
 import { AdjustableContent, type ActiveContent } from "@/components/discuss/adjustable-content";
+import { GuidedWizard, ModeToggle, type ThinkingMode } from "@/components/discuss/guided-wizard";
 import type {
+  StudentIdea,
+  WizardPromptsResponse,
   InputMethod,
   DialogueMode,
   DialogueItem,
@@ -75,6 +78,9 @@ export default function RespondPage() {
   const [topicText, setTopicText] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [isPreparing, setIsPreparing] = useState(false);
+  const [thinkingMode, setThinkingMode] = useState<ThinkingMode>("quick");
+  const [wizardData, setWizardData] = useState<WizardPromptsResponse | null>(null);
+  const [wizardQuestion, setWizardQuestion] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -155,7 +161,8 @@ export default function RespondPage() {
     question: string | null,
     method: InputMethod,
     mode: DialogueMode,
-    voice: VoiceOption
+    voice: VoiceOption,
+    studentIdeas?: StudentIdea[]
   ) => {
     setIsGenerating(true);
     setSavedSessionId(null);
@@ -175,6 +182,7 @@ export default function RespondPage() {
           text,
           question,
           responseMode: mode,
+          ...(studentIdeas ? { studentIdeas } : {}),
         }),
       });
 
@@ -382,6 +390,7 @@ export default function RespondPage() {
 
       setProgress(100);
       setProgressLabel("Done!");
+      setWizardData(null);
       if (data.usedOwnApiKey) {
         toast.success(
           `Response generated! Total cost: HK$${data.ttsCostHKD.toFixed(2)}`
@@ -416,6 +425,23 @@ export default function RespondPage() {
       setIsGenerating(false);
     }
   }, [refreshBalance, startElapsedTimer, stopElapsedTimer]);
+
+  const startWizard = useCallback(async (text: string, question: string | null) => {
+    setProgressLabel("Reading your question...");
+    setProgress(60);
+    const formData = new FormData();
+    formData.append("kind", "response");
+    formData.append("inputMethod", "Enter Topic");
+    formData.append("text", text);
+    if (question) formData.append("question", question);
+    const res = await fetch("/api/wizard/prompts", { method: "POST", body: formData });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json) {
+      throw new Error(json?.error || "Could not prepare the guided questions.");
+    }
+    setWizardQuestion(question);
+    setWizardData(json as WizardPromptsResponse);
+  }, []);
 
   const handlePrepare = useCallback(async () => {
     if (inputMethod === "Upload Files" && files.length === 0) {
@@ -481,7 +507,9 @@ export default function RespondPage() {
       const data = await res.json();
       setExtractedText(data.extractedText);
 
-      if (data.questions && data.questions.length > 1) {
+      if (thinkingMode === "guided" && !(data.questions && data.questions.length > 1)) {
+        await startWizard(data.extractedText, null);
+      } else if (data.questions && data.questions.length > 1) {
         setQuestions(data.questions);
         setSelectedQuestion(data.questions[0]);
         setShowQuestionDialog(true);
@@ -503,14 +531,23 @@ export default function RespondPage() {
     } finally {
       setIsPreparing(false);
     }
-  }, [inputMethod, responseMode, selectedVoice, files, topicText, handleGenerate]);
+  }, [inputMethod, responseMode, selectedVoice, thinkingMode, files, topicText, handleGenerate, startWizard]);
 
   const handleQuestionConfirm = useCallback(() => {
     setShowQuestionDialog(false);
     if (selectedQuestion && extractedText) {
+      if (thinkingMode === "guided") {
+        setIsPreparing(true);
+        startWizard(extractedText, selectedQuestion)
+          .catch((error: unknown) =>
+            toast.error(error instanceof Error ? error.message : "An error occurred.")
+          )
+          .finally(() => setIsPreparing(false));
+        return;
+      }
       handleGenerate(extractedText, selectedQuestion, inputMethod, responseMode, selectedVoice);
     }
-  }, [selectedQuestion, extractedText, inputMethod, responseMode, selectedVoice, handleGenerate]);
+  }, [selectedQuestion, extractedText, thinkingMode, startWizard, inputMethod, responseMode, selectedVoice, handleGenerate]);
 
   const handleExportDocx = useCallback(async () => {
     const exportItems = activeContent?.items ?? responseItems;
@@ -560,6 +597,23 @@ export default function RespondPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
+            {wizardData ? (
+              <GuidedWizard
+                kind="response"
+                data={wizardData}
+                isGenerating={isGenerating}
+                onCancel={() => setWizardData(null)}
+                onComplete={(ideas) =>
+                  handleGenerate(extractedText, wizardQuestion, inputMethod, responseMode, selectedVoice, ideas)
+                }
+              />
+            ) : (
+            <>
+            <div>
+              <Label className="mb-2 block">How would you like to work?</Label>
+              <ModeToggle value={thinkingMode} onChange={setThinkingMode} disabled={isBusy} />
+            </div>
+
             <div>
               <Label className="mb-2 block">Input Method</Label>
               <RadioGroup
@@ -628,20 +682,6 @@ export default function RespondPage() {
               </RadioGroup>
             </div>
 
-            {isBusy && (
-              <div className="space-y-2">
-                <Progress value={progress} />
-                <p className="text-sm text-muted-foreground text-center">
-                  {progressLabel}
-                  {elapsedSeconds > 0 && generatingStage === "generating" && (
-                    <span className="text-muted-foreground/70 ml-1">
-                      ({elapsedSeconds}s elapsed)
-                    </span>
-                  )}
-                </p>
-              </div>
-            )}
-
             <Button
               onClick={() => handlePrepare()}
               disabled={isBusy}
@@ -656,10 +696,26 @@ export default function RespondPage() {
               ) : (
                 <>
                   <Sparkles className="mr-2 h-4 w-4" />
-                  Generate Response
+                  {thinkingMode === "guided" ? "Start Guided Thinking" : "Generate Response"}
                 </>
               )}
             </Button>
+            </>
+            )}
+
+            {isBusy && (
+              <div className="space-y-2">
+                <Progress value={progress} />
+                <p className="text-sm text-muted-foreground text-center">
+                  {progressLabel}
+                  {elapsedSeconds > 0 && generatingStage === "generating" && (
+                    <span className="text-muted-foreground/70 ml-1">
+                      ({elapsedSeconds}s elapsed)
+                    </span>
+                  )}
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
 

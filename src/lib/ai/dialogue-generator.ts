@@ -1,7 +1,7 @@
 import { generateObject } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
-import { adjustedContentSchema, dialogueSchema, individualResponseSchema, questionExtractionSchema } from "./schemas";
-import { buildAdjustPrompt, buildDialoguePrompt, buildIndividualResponsePrompt, QUESTION_EXTRACTION_SYSTEM, buildQuestionExtractionPrompt } from "./prompts";
+import { adjustedContentSchema, dialogueSchema, individualResponseSchema, questionExtractionSchema, wizardPromptsSchema } from "./schemas";
+import { buildAdjustPrompt, buildDialoguePrompt, buildIndividualResponsePrompt, QUESTION_EXTRACTION_SYSTEM, buildQuestionExtractionPrompt, WIZARD_PROMPTS_SYSTEM, buildWizardPromptsPrompt } from "./prompts";
 import { normalizeLearningNotes } from "./notes-formatter";
 import type {
   AdjustLevel,
@@ -10,6 +10,8 @@ import type {
   DialogueMode,
   LearningNotes,
   SessionType,
+  StudentIdea,
+  WizardKind,
 } from "@/types";
 
 function getOpenAIClient(apiKey?: string) {
@@ -133,13 +135,14 @@ const repairModelText = async ({ text }: { text: string }): Promise<string | nul
 export async function generateDialogue(
   text: string,
   mode: DialogueMode,
-  apiKey?: string
+  apiKey?: string,
+  studentIdeas?: StudentIdea[]
 ): Promise<Dialogue> {
   const openai = getOpenAIClient(apiKey);
   const modelId = getModelId(mode);
   const isReasoning = isReasoningModel(modelId);
 
-  const { system, user } = buildDialoguePrompt(text);
+  const { system, user } = buildDialoguePrompt(text, studentIdeas);
 
   const { object } = await generateObject({
     model: openai.chat(modelId),
@@ -160,13 +163,14 @@ export async function generateDialogue(
 export async function generateIndividualResponse(
   text: string,
   mode: DialogueMode,
-  apiKey?: string
+  apiKey?: string,
+  studentIdeas?: StudentIdea[]
 ) {
   const openai = getOpenAIClient(apiKey);
   const modelId = getModelId(mode);
   const isReasoning = isReasoningModel(modelId);
 
-  const { system, user } = buildIndividualResponsePrompt(text, mode);
+  const { system, user } = buildIndividualResponsePrompt(text, mode, studentIdeas);
 
   const { object } = await generateObject({
     model: openai.chat(modelId),
@@ -251,4 +255,30 @@ export async function extractQuestions(
   });
 
   return object.questions;
+}
+
+export async function generateWizardPrompts(
+  kind: WizardKind,
+  text: string,
+  question: string | undefined,
+  apiKey?: string
+) {
+  const openai = getOpenAIClient(apiKey);
+  const modelId = process.env.OPENAI_MODEL_QUESTION_EXTRACTION || process.env.OPENAI_MODEL_NORMAL || "gpt-4.1-mini";
+
+  const { object } = await generateObject({
+    model: openai.chat(modelId),
+    schema: wizardPromptsSchema,
+    system: WIZARD_PROMPTS_SYSTEM,
+    prompt: buildWizardPromptsPrompt(kind, text, question),
+    temperature: 0.3,
+    maxOutputTokens: 3000,
+    maxRetries: 2,
+    providerOptions: getReasoningProviderOptions(),
+    experimental_repairText: repairModelText,
+  });
+
+  return kind === "response"
+    ? { ...object, prompts: object.prompts.slice(0, 1) }
+    : object;
 }

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateDialogue } from "@/lib/ai/dialogue-generator";
 import { extractPartAText } from "@/lib/ai/prompts";
 import { extractTextFromFile } from "@/lib/file-processing";
+import { studentIdeasSchema } from "@/lib/ai/schemas";
+import type { StudentIdea } from "@/types";
 import { auth } from "@/lib/auth";
 import { getUserApiKey } from "@/lib/db/user-api-key";
 import { deductCredits, refundCredits, refundGeneration, getGenerationCost } from "@/lib/db/credits";
@@ -72,6 +74,24 @@ export async function POST(req: NextRequest) {
   const inputMethod = formData.get("inputMethod") as string;
   const dialogueMode = (formData.get("dialogueMode") as string) || "Normal";
   const textInput = (formData.get("text") as string) || "";
+  const topicLabelOverride = ((formData.get("topicLabel") as string) || "").trim().slice(0, 200);
+
+  let studentIdeas: StudentIdea[] | undefined;
+  const rawIdeas = formData.get("studentIdeas");
+  if (typeof rawIdeas === "string" && rawIdeas) {
+    let parsedIdeas: unknown = null;
+    try {
+      parsedIdeas = JSON.parse(rawIdeas);
+    } catch {}
+    const result = studentIdeasSchema.safeParse(parsedIdeas);
+    if (!result.success) {
+      if (creditsDeducted) {
+        await refundCredits(userId, getGenerationCost(), "Refund: invalid student ideas");
+      }
+      return NextResponse.json({ error: "Invalid ideas." }, { status: 400 });
+    }
+    studentIdeas = result.data;
+  }
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -154,6 +174,7 @@ export async function POST(req: NextRequest) {
           fullText = textInput;
           topicLabel = textInput.trim().slice(0, 80);
           if (textInput.trim().length > 80) topicLabel += "…";
+          if (topicLabelOverride) topicLabel = topicLabelOverride;
         } else {
           if (creditsDeducted) {
             await refundCredits(userId!, getGenerationCost(), "Refund: invalid input method");
@@ -179,7 +200,7 @@ export async function POST(req: NextRequest) {
         });
 
         const mode = dialogueMode as "Normal" | "Deeper";
-        const dialogue = await generateDialogue(fullText, mode, apiKey);
+        const dialogue = await generateDialogue(fullText, mode, apiKey, studentIdeas);
 
         sendEvent(controller, {
           type: "progress",

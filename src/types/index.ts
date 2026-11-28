@@ -121,3 +121,23 @@ export interface TTSRequest {
   voice: string;
   apiKey?: string;
 }
+
+export type WizardKind = "discussion" | "response";
+
+export interface WizardPrompt {
+  prompt: string;
+  hints: string[];
+}
+
+export interface WizardPromptsResponse {
+  topic: string;
+  context: string;
+  prompts: WizardPrompt[];
+  extractedText: string;
+  titleLabel: string;
+}
+
+export interface StudentIdea {
+  prompt: string;
+  idea: string;
+}
