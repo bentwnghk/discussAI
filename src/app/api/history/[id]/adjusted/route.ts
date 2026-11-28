@@ -64,6 +64,7 @@ export async function POST(
       .set({
         adjustedVersions,
         adjustmentsCreditsUsed: sql`${discussionSessions.adjustmentsCreditsUsed} + ${adjustmentCredits}`,
+        lastAdjustedAt: new Date(),
       })
       .where(
         and(
@@ -71,11 +72,15 @@ export async function POST(
           eq(discussionSessions.userId, session.user.id)
         )
       )
-      .returning({ adjustmentsCreditsUsed: discussionSessions.adjustmentsCreditsUsed });
+      .returning({
+        adjustmentsCreditsUsed: discussionSessions.adjustmentsCreditsUsed,
+        lastAdjustedAt: discussionSessions.lastAdjustedAt,
+      });
 
     return NextResponse.json({
       adjustedVersions,
       adjustmentsCreditsUsed: updated?.adjustmentsCreditsUsed ?? 0,
+      lastAdjustedAt: (updated?.lastAdjustedAt ?? new Date()).toISOString(),
     });
   } catch (error) {
     console.error("History adjusted POST error:", error);

@@ -39,7 +39,12 @@ interface AdjustableContentProps {
   expiryDays?: number | null;
   audioDownloadBase?: string;
   onActiveChange?: (active: ActiveContent) => void;
-  onAdjustmentsCreditsUsed?: (adjustmentsCreditsUsed: number) => void;
+  onAdjustedVersionSaved?: (info: {
+    adjustmentsCreditsUsed: number;
+    lastAdjustedAt: string;
+  }) => void;
+  /** Hide generation UI (intro copy, cost, generation hints) — e.g. admin viewing saved versions. */
+  readOnly?: boolean;
 }
 
 const LEVEL_LABELS: Record<ContentLevel, { label: string; hint: string }> = {
@@ -62,7 +67,8 @@ export function AdjustableContent({
   expiryDays,
   audioDownloadBase,
   onActiveChange,
-  onAdjustmentsCreditsUsed,
+  onAdjustedVersionSaved,
+  readOnly = false,
 }: AdjustableContentProps) {
   const { refreshBalance } = useCredits();
   const [versions, setVersions] = useState<AdjustedVersions>(initialVersions ?? {});
@@ -75,6 +81,7 @@ export function AdjustableContent({
   const busyRef = useRef(false);
 
   useEffect(() => {
+    if (readOnly) return;
     let cancelled = false;
     fetch(`/api/adjust?sessionType=${sessionType}`)
       .then((res) => (res.ok ? res.json() : null))
@@ -85,7 +92,7 @@ export function AdjustableContent({
     return () => {
       cancelled = true;
     };
-  }, [sessionType]);
+  }, [sessionType, readOnly]);
 
   const content = useMemo<ActiveContent | null>(() => {
     if (active !== "original") {
@@ -170,13 +177,17 @@ export function AdjustableContent({
         const saved = (await saveRes.json()) as {
           adjustedVersions: AdjustedVersions;
           adjustmentsCreditsUsed?: number;
+          lastAdjustedAt?: string;
         };
 
         setLocalAudio((prev) => ({ ...prev, [level]: URL.createObjectURL(blob) }));
         setVersions(saved.adjustedVersions);
         setActive(level);
-        if (typeof saved.adjustmentsCreditsUsed === "number") {
-          onAdjustmentsCreditsUsed?.(saved.adjustmentsCreditsUsed);
+        if (typeof saved.adjustmentsCreditsUsed === "number" && saved.lastAdjustedAt) {
+          onAdjustedVersionSaved?.({
+            adjustmentsCreditsUsed: saved.adjustmentsCreditsUsed,
+            lastAdjustedAt: saved.lastAdjustedAt,
+          });
         }
         setProgress(100);
         toast.success(
@@ -198,7 +209,7 @@ export function AdjustableContent({
         setBusyLevel(null);
       }
     },
-    [sessionId, voice, refreshBalance, onAdjustmentsCreditsUsed]
+    [sessionId, voice, refreshBalance, onAdjustedVersionSaved]
   );
 
   const handleSelect = (level: ContentLevel) => {
@@ -218,14 +229,17 @@ export function AdjustableContent({
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <SlidersHorizontal className="size-5" /> Adjust Level 調整程度
+            <SlidersHorizontal className="size-5" />
+            {readOnly ? "Content Level 內容程度" : "Adjust Level 調整程度"}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            Too hard or too easy? Rewrite the audio, transcript and study notes to suit your
-            English level. Both versions stay available.
-          </p>
+          {!readOnly && (
+            <p className="text-sm text-muted-foreground">
+              Too hard or too easy? Rewrite the audio, transcript and study notes to suit your
+              English level. Both versions stay available.
+            </p>
+          )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="group" aria-label="Content level">
             {LEVEL_ORDER.map((level) => {
               const exists = level === "original" || !!versions[level as AdjustLevel];
@@ -249,7 +263,11 @@ export function AdjustableContent({
                     {LEVEL_LABELS[level].label}
                   </span>
                   <span className="text-xs font-normal opacity-80">
-                    {exists ? LEVEL_LABELS[level].hint : "Tap to generate"}
+                    {exists
+                      ? LEVEL_LABELS[level].hint
+                      : readOnly
+                        ? "Not generated"
+                        : "Tap to generate"}
                   </span>
                 </Button>
               );
@@ -261,7 +279,7 @@ export function AdjustableContent({
               <p className="text-center text-sm text-muted-foreground">{progressLabel}</p>
             </div>
           )}
-          {costText && !busyLevel && (
+          {costText && !busyLevel && !readOnly && (
             <p className="text-xs text-muted-foreground">{costText}</p>
           )}
         </CardContent>

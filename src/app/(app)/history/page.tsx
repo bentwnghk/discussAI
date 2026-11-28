@@ -48,6 +48,7 @@ interface HistoryItem {
   usedOwnApiKey: boolean;
   creditsUsed: number | null;
   adjustmentsCreditsUsed: number;
+  lastAdjustedAt: string | null;
   createdAt: string;
 }
 
@@ -75,7 +76,7 @@ export default function HistoryPage() {
       item.dialogueMode.toLowerCase().includes(q) ||
       item.inputMethod.toLowerCase().includes(q) ||
       item.sessionType.toLowerCase().includes(q) ||
-      new Date(item.createdAt)
+      new Date(item.lastAdjustedAt ?? item.createdAt)
         .toLocaleString("en-HK", { timeZone: "Asia/Hong_Kong" })
         .toLowerCase()
         .includes(q)
@@ -284,7 +285,7 @@ export default function HistoryPage() {
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span>
-                          {new Date(item.createdAt).toLocaleString("en-HK", {
+                          {new Date(item.lastAdjustedAt ?? item.createdAt).toLocaleString("en-HK", {
                             timeZone: "Asia/Hong_Kong",
                           })}
                         </span>

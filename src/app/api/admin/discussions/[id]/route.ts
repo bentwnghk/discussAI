@@ -33,13 +33,16 @@ export async function GET(
         ).toISOString()
       : null;
 
+    const baseGenerationCost =
+      result.creditsUsed ??
+      (result.sessionType === "response"
+        ? getResponseCost()
+        : getGenerationCost());
+
     return NextResponse.json({
       ...result,
-      generationCost:
-        result.creditsUsed ??
-        (result.sessionType === "response"
-          ? getResponseCost()
-          : getGenerationCost()),
+      generationCost: baseGenerationCost,
+      totalCreditsUsed: baseGenerationCost + result.adjustmentsCreditsUsed,
       audioExpiresAt,
     });
   } catch (error) {

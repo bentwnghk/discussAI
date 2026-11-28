@@ -30,6 +30,8 @@ export async function GET(req: NextRequest) {
         usedOwnApiKey: discussionSessions.usedOwnApiKey,
         ttsCostHKD: discussionSessions.ttsCostHKD,
         creditsUsed: discussionSessions.creditsUsed,
+        adjustmentsCreditsUsed: discussionSessions.adjustmentsCreditsUsed,
+        lastAdjustedAt: discussionSessions.lastAdjustedAt,
       })
       .from(discussionSessions)
       .innerJoin(users, sql`${discussionSessions.userId} = ${users.id}`);

@@ -12,10 +12,9 @@ import {
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { TranscriptDisplay } from "@/components/discuss/transcript-display";
-import { LearningNotes } from "@/components/discuss/learning-notes";
-import { AudioPlayer } from "@/components/discuss/audio-player";
+import { AdjustableContent } from "@/components/discuss/adjustable-content";
 import type {
+  AdjustedVersions,
   DialogueItem,
   LearningNotes as LearningNotesType,
 } from "@/types";
@@ -43,6 +42,8 @@ interface DiscussionRow {
   usedOwnApiKey: boolean;
   ttsCostHKD: number;
   creditsUsed: number | null;
+  adjustmentsCreditsUsed: number;
+  lastAdjustedAt: string | null;
 }
 
 interface PurchaseRow {
@@ -81,6 +82,11 @@ interface DetailSession {
   ttsCostHKD: number;
   usedOwnApiKey: boolean;
   generationCost: number;
+  adjustmentsCreditsUsed: number;
+  totalCreditsUsed: number;
+  lastAdjustedAt: string | null;
+  sessionType: string;
+  adjustedVersions: AdjustedVersions | null;
   createdAt: string;
 }
 
@@ -308,8 +314,9 @@ export default function AdminDashboardPage() {
 
   const getCreditsUsed = useCallback(
     (d: DiscussionRow) =>
-      d.creditsUsed ??
-      (d.sessionType === "response" ? responseCost : generationCost),
+      (d.creditsUsed ??
+        (d.sessionType === "response" ? responseCost : generationCost)) +
+      (d.adjustmentsCreditsUsed ?? 0),
     [responseCost, generationCost]
   );
 
@@ -462,7 +469,7 @@ export default function AdminDashboardPage() {
                             </div>
                           </td>
                           <td className="p-3 whitespace-nowrap">
-                            {formatDateHK(d.createdAt)}
+                            {formatDateHK(d.lastAdjustedAt ?? d.createdAt)}
                           </td>
                           <td className="p-3 max-w-[300px]">
                             <button
@@ -731,13 +738,13 @@ export default function AdminDashboardPage() {
                 <DialogTitle>{detailSession.title}</DialogTitle>
               </DialogHeader>
               <p className="text-sm text-muted-foreground">
-                {new Date(detailSession.createdAt).toLocaleString("en-HK", {
+                {new Date(detailSession.lastAdjustedAt ?? detailSession.createdAt).toLocaleString("en-HK", {
                   timeZone: "Asia/Hong_Kong",
                 })}
                 {" | "}
                 {detailSession.usedOwnApiKey
                   ? `HK$${detailSession.ttsCostHKD.toFixed(2)}`
-                  : `${detailSession.generationCost} credits`}
+                  : `${detailSession.totalCreditsUsed} credits`}
               </p>
               <Separator />
               {detailSession.inputText && (
@@ -754,37 +761,22 @@ export default function AdminDashboardPage() {
                   </CardContent>
                 </Card>
               )}
-              {detailSession.audioUrl &&
-              detailSession.audioExpiresAt &&
-              new Date(detailSession.audioExpiresAt).getTime() > nowMs ? (
-                <AudioPlayer
-                  src={detailSession.audioUrl}
-                  expiryDays={
-                    (new Date(detailSession.audioExpiresAt).getTime() -
-                      nowMs) /
-                    (24 * 60 * 60 * 1000)
-                  }
-                  accessCode={detailSession.accessCode}
-                />
-              ) : detailSession.audioUrl || detailSession.accessCode ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>🎧 Audio 錄音</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">
-                      Audio has expired and is no longer available.
-                    </p>
-                    {detailSession.accessCode && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Access code: {detailSession.accessCode}
-                      </p>
-                    )}
-                  </CardContent>
-                </Card>
-              ) : null}
-              <TranscriptDisplay items={detailSession.transcript} />
-              <LearningNotes notes={detailSession.learningNotes} />
+              <AdjustableContent
+                sessionId={null}
+                sessionType={detailSession.sessionType === "response" ? "response" : "discussion"}
+                items={detailSession.transcript}
+                learningNotes={detailSession.learningNotes}
+                audioSrc={detailSession.audioUrl}
+                initialVersions={detailSession.adjustedVersions}
+                accessCode={detailSession.accessCode}
+                expiryDays={
+                  detailSession.audioExpiresAt
+                    ? (new Date(detailSession.audioExpiresAt).getTime() - nowMs) /
+                      (24 * 60 * 60 * 1000)
+                    : null
+                }
+                readOnly
+              />
             </div>
           ) : null}
         </DialogContent>

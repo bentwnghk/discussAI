@@ -35,6 +35,7 @@ interface SessionData {
   generationCost: number;
   adjustmentsCreditsUsed: number;
   totalCreditsUsed: number;
+  lastAdjustedAt: string | null;
   createdAt: string;
 }
 
@@ -141,7 +142,7 @@ export default function SessionDetailPage() {
           <div>
             <h1 className="text-2xl font-bold">{session.title}</h1>
             <p className="text-sm text-muted-foreground">
-              {new Date(session.createdAt).toLocaleString("en-HK", {
+              {new Date(session.lastAdjustedAt ?? session.createdAt).toLocaleString("en-HK", {
                 timeZone: "Asia/Hong_Kong",
               })}
               {" | "}
@@ -193,13 +194,14 @@ export default function SessionDetailPage() {
           expiryDays={expiryDays}
           audioDownloadBase={audioDownloadBase}
           onActiveChange={setActiveContent}
-          onAdjustmentsCreditsUsed={(adjustmentsCreditsUsed) =>
+          onAdjustedVersionSaved={({ adjustmentsCreditsUsed, lastAdjustedAt }) =>
             setSession((prev) =>
               prev
                 ? {
                     ...prev,
                     adjustmentsCreditsUsed,
                     totalCreditsUsed: prev.generationCost + adjustmentsCreditsUsed,
+                    lastAdjustedAt,
                   }
                 : prev
             )

@@ -36,6 +36,13 @@
       "when": 1795848380171,
       "tag": "0004_kind_lady_deathstrike",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795849932636,
+      "tag": "0005_right_typhoid_mary",
+      "breakpoints": true
     }
   ]
 }
