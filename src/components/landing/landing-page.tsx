@@ -1,541 +1,651 @@
 "use client";
 
-import { useRef } from "react";
+import { Fragment, type ComponentType } from "react";
 import Link from "next/link";
-import { motion, useInView } from "motion/react";
+import { motion, MotionConfig } from "motion/react";
 import {
-  Upload,
-  BookOpen,
-  FileText,
-  Rocket,
-  Coins,
-  Users,
-  User,
-  Headphones,
-  Brain,
-  Sparkles,
   ArrowRight,
+  BookOpen,
+  Brain,
   CheckCircle2,
+  Coins,
   Download,
-  Volume2,
-  Target,
+  FileSearch,
+  FileText,
+  Headphones,
+  History,
+  Layers,
+  Lightbulb,
   MessageSquareText,
+  PencilLine,
+  QrCode,
+  Rocket,
+  SlidersHorizontal,
+  Smartphone,
+  Sparkles,
+  Target,
+  Upload,
+  User,
+  Users,
+  Volume2,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-const easeOut: [number, number, number, number] = [0.25, 0.46, 0.45, 0.94];
-
-const sectionVariants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.12 } },
-};
-
-const cardVariants = {
-  hidden: { opacity: 0, y: 40, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: 0.6, ease: easeOut },
-  },
-};
-
-const heroItemVariants = {
-  hidden: { opacity: 0, y: 30, filter: "blur(10px)" },
-  visible: {
-    opacity: 1,
-    y: 0,
-    filter: "blur(0px)",
-    transition: { duration: 0.7, ease: easeOut },
-  },
-};
-
-const sectionTitleVariants = {
-  hidden: { opacity: 0, x: -30 },
-  visible: { opacity: 1, x: 0, transition: { duration: 0.6 } },
-};
-
-const pillVariants = {
-  hidden: { opacity: 0, scale: 0.8 },
-  visible: { opacity: 1, scale: 1, transition: { duration: 0.4 } },
-};
-
-function AnimatedSection({
-  children,
-  className,
-  staggerDelay = 0.12,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  staggerDelay?: number;
-}) {
-  const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: "-80px" });
-  return (
-    <motion.div
-      ref={ref}
-      variants={gridContainer(staggerDelay)}
-      initial="hidden"
-      animate={isInView ? "visible" : "hidden"}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-function gridContainer(stagger: number) {
-  return {
-    hidden: {},
-    visible: { transition: { staggerChildren: stagger } },
-  };
-}
-
-function seededRandom(seed: number) {
-  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-function generateGalaxyData() {
-  const stars: { x: number; y: number; r: number; o: number }[] = [];
-  for (let i = 0; i < 120; i++) {
-    stars.push({
-      x: seededRandom(i * 2) * 1000,
-      y: seededRandom(i * 2 + 1) * 1000,
-      r: seededRandom(i * 3) * 2.5 + 0.8,
-      o: seededRandom(i * 5) * 0.5 + 0.15,
-    });
-  }
-  const lines: { x1: number; y1: number; x2: number; y2: number; o: number }[] = [];
-  const maxDist = 180;
-  for (let i = 0; i < stars.length; i++) {
-    for (let j = i + 1; j < stars.length; j++) {
-      const dx = stars[i].x - stars[j].x;
-      const dy = stars[i].y - stars[j].y;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d < maxDist) {
-        lines.push({
-          x1: stars[i].x,
-          y1: stars[i].y,
-          x2: stars[j].x,
-          y2: stars[j].y,
-          o: (1 - d / maxDist) * 0.25,
-        });
-      }
-    }
-  }
-  return { stars, lines };
-}
-
-const galaxyData = generateGalaxyData();
-
-function GalaxyBackground() {
-  const { stars, lines } = galaxyData;
-
-  return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none">
-      <svg
-        viewBox="0 0 1000 1000"
-        className="absolute inset-0 w-full h-full"
-        preserveAspectRatio="xMidYMid slice"
-      >
-        {lines.map((l, i) => (
-          <line
-            key={`l-${i}`}
-            x1={l.x1}
-            y1={l.y1}
-            x2={l.x2}
-            y2={l.y2}
-            stroke="currentColor"
-            className="text-white/20 dark:text-white/10"
-            strokeWidth="0.5"
-            opacity={l.o}
-          />
-        ))}
-        {stars.map((s, i) => (
-          <circle
-            key={`s-${i}`}
-            cx={s.x}
-            cy={s.y}
-            r={s.r}
-            className="text-white/60 dark:text-white/40"
-            fill="currentColor"
-            opacity={s.o}
-          />
-        ))}
-      </svg>
-    </div>
-  );
-}
-
-function WaveDivider({ flip = false }: { flip?: boolean }) {
-  return (
-    <div className={`w-full overflow-hidden leading-[0] ${flip ? "rotate-180" : ""}`}>
-      <svg
-        viewBox="0 0 1440 100"
-        preserveAspectRatio="none"
-        className="relative block w-full h-[60px]"
-      >
-        <path
-          d="M0,40 C360,100 720,0 1080,60 C1260,80 1380,40 1440,50 L1440,100 L0,100 Z"
-          className="fill-background"
-        />
-      </svg>
-    </div>
-  );
-}
-
-const glassBase =
-  "bg-white/[0.08] dark:bg-white/[0.04] backdrop-blur-xl border border-white/[0.15] dark:border-white/[0.08] shadow-[inset_0_0_20px_rgba(255,255,255,0.05)]";
-const glassCard = `${glassBase} bg-emerald-50/[0.06] dark:bg-emerald-900/[0.03]`;
-
-function GoogleIcon() {
-  return (
-    <svg className="mr-2 h-5 w-5" viewBox="0 0 24 24">
-      <path
-        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
-        fill="#4285F4"
-      />
-      <path
-        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-        fill="#34A853"
-      />
-      <path
-        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-        fill="#FBBC05"
-      />
-      <path
-        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-        fill="#EA4335"
-      />
-    </svg>
-  );
-}
+import { cn } from "@/lib/utils";
+import {
+  AnimatedSection,
+  FeatureItem,
+  GalaxyBackground,
+  GoogleIcon,
+  SectionHeading,
+  WaveDivider,
+  cardVariants,
+  glassCard,
+  heroItemVariants,
+  pillVariants,
+  sectionTitleVariants,
+  staggerVariants,
+} from "@/components/landing/landing-primitives";
+import {
+  IdeaGrowthCard,
+  LevelLadder,
+  ListenShowcase,
+  ModeToggleMock,
+} from "@/components/landing/landing-showcases";
 
 interface LandingPageProps {
   welcomeCredits: number;
   generationCost: number;
   responseCost: number;
+  adjustCost: number;
+  adjustResponseCost: number;
 }
 
-export function LandingPage({ welcomeCredits, generationCost, responseCost }: LandingPageProps) {
-  const features = [
-    { icon: Users, key: "group", color: "text-emerald-600 dark:text-emerald-400", title: "Group Discussion (Part A)", desc: "Engage in realistic 4-student interactions featuring authentic voices, turn-taking, and strategies modeled after HKDSE Paper 4 Part A." },
-    { icon: User, key: "respond", color: "text-cyan-600 dark:text-cyan-400", title: "Individual Response (Part B)", desc: "Practice 1-minute individual responses to exam-style questions with natural speech, targeted feedback, and exam-appropriate language." },
-    { icon: Upload, key: "upload", color: "text-blue-600 dark:text-blue-400", title: "Snap, Upload, Speak", desc: "Seamlessly upload images, PDFs, or DOCX files to generate custom speaking simulations on the fly." },
-    { icon: Volume2, key: "tts", color: "text-teal-600 dark:text-teal-400", title: "Natural Voices", desc: "Listen to realistic AI-generated speech with authentic accents, exam-appropriate intonation, and your choice of voice." },
-    { icon: BookOpen, key: "notes", color: "text-purple-600 dark:text-purple-400", title: "Comprehensive Smart Notes", desc: "Gain a competitive edge with structured learning notes covering ideas, advanced vocabulary, and communication strategies." },
-    { icon: Target, key: "exam", color: "text-rose-600 dark:text-rose-400", title: "Exam-Specific Vocabulary", desc: "Master the exact phrases, discourse markers, and expressions that HKDSE examiners look for." },
-    { icon: Sparkles, key: "adaptive", color: "text-pink-600 dark:text-pink-400", title: "Adaptive Difficulty", desc: "Practice at your level with content that adapts to ensure you're always challenged but never overwhelmed." },
-    { icon: Download, key: "export", color: "text-amber-600 dark:text-amber-400", title: "Study Your Way", desc: "Review color-coded transcripts, listen to audio playback, or download Word documents to study offline." },
-  ];
+function pluralize(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
 
-  const discussionJourney = [
-    { num: 1, icon: Upload, key: "d-upload", label: "Upload Discussion Topic" },
-    { num: 2, icon: Brain, key: "d-generate", label: "AI Generates 4-Student Discussion" },
-    { num: 3, icon: Headphones, key: "d-listen", label: "Listen to Group Interaction" },
-    { num: 4, icon: FileText, key: "d-transcript", label: "Read the Transcript" },
-    { num: 5, icon: BookOpen, key: "d-notes", label: "Review Smart Notes" },
-  ];
+/** How many generations the welcome credits cover; null when the cost is zero. */
+function freeCount(credits: number, cost: number) {
+  return cost > 0 ? Math.floor(credits / cost) : null;
+}
 
-  const responseJourney = [
-    { num: 1, icon: Upload, key: "r-upload", label: "Upload Exam Material" },
-    { num: 2, icon: MessageSquareText, key: "r-extract", label: "AI Extracts Part B Questions" },
-    { num: 3, icon: Brain, key: "r-generate", label: "AI Generates 1-Minute Response" },
-    { num: 4, icon: Headphones, key: "r-listen", label: "Listen to Your Response" },
-    { num: 5, icon: BookOpen, key: "r-notes", label: "Review Smart Notes" },
-  ];
+function creditsLine(credits: number, generationCost: number, responseCost: number) {
+  const discussions = freeCount(credits, generationCost);
+  const responses = freeCount(credits, responseCost);
+  if (discussions === null || responses === null) {
+    return `${credits} free credits to get you started`;
+  }
+  return `${credits} free credits — enough for ${pluralize(discussions, "group discussion")} or ${pluralize(responses, "individual response")}`;
+}
 
-  const skills = [
-    "Agreeing & Disagreeing",
-    "Turn-Taking",
-    "Clarification",
-    "Elaboration",
-    "Summarizing",
-    "Persuasion",
-    "Active Listening",
-    "Discourse Markers",
-    "Expressing Opinions",
-    "Giving Justifications",
-    "Time Management",
-    "Organizing Ideas",
-  ];
+function costLabel(cost: number, noun: string) {
+  return cost > 0 ? `${cost} credits per new ${noun}` : `New ${noun}s are free`;
+}
 
+/* ------------------------------------------------------------------ */
+/* Hero                                                                */
+/* ------------------------------------------------------------------ */
+
+const FLOW = [
+  { icon: "🌱", label: "Think it through" },
+  { icon: "🗣️", label: "Hear it discussed" },
+  { icon: "🎚️", label: "Pick your level" },
+  { icon: "📱", label: "Listen anywhere" },
+];
+
+function Hero({
+  welcomeCredits,
+  generationCost,
+  responseCost,
+}: Pick<LandingPageProps, "welcomeCredits" | "generationCost" | "responseCost">) {
   return (
-    <div className="relative">
-      <section className="relative min-h-[90vh] flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#0f172a] via-[#1e293b] to-[#0f172a]">
-        <GalaxyBackground />
-        <motion.div
-          className="relative z-10 container mx-auto px-4 py-20 text-center"
-          variants={sectionVariants}
-          initial="hidden"
-          animate="visible"
+    <section className="relative flex min-h-[90vh] flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#0f172a] via-[#1e293b] to-[#0f172a]">
+      <GalaxyBackground />
+      <motion.div
+        className="relative z-10 container mx-auto px-4 py-20 text-center"
+        variants={staggerVariants(0.12)}
+        initial="hidden"
+        animate="visible"
+      >
+        <motion.div variants={heroItemVariants}>
+          <div className="mb-6 inline-flex flex-wrap items-center justify-center gap-2 px-5 pt-3 pb-2 text-sm text-white/80 border-t-2 border-emerald-400/60">
+            <Sparkles className="h-4 w-4 text-emerald-400" />
+            The ultimate HKDSE Paper 4 simulator
+            <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-xs font-semibold text-emerald-300">
+              Now with Guided Thinking
+            </span>
+          </div>
+        </motion.div>
+
+        <motion.h1
+          variants={heroItemVariants}
+          className="text-6xl sm:text-8xl font-extrabold tracking-tighter text-white"
         >
-          <motion.div variants={heroItemVariants}>
-            <div className="mb-6 inline-flex items-center justify-center gap-2 px-5 pt-3 pb-2 text-white/80 text-sm border-t-2 border-emerald-400/60">
-              <Sparkles className="h-4 w-4 text-emerald-400" />
-              The ultimate HKDSE Paper 4 simulator
+          Mr.
+          <span className="inline-block mx-1">🆖</span>
+          <span className="bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 bg-clip-text text-transparent">
+            DiscussAI
+          </span>
+        </motion.h1>
+
+        <motion.p
+          variants={heroItemVariants}
+          className="mt-3 text-2xl sm:text-3xl font-medium italic text-white/60 bg-gradient-to-r from-emerald-300/80 via-teal-300/80 to-cyan-300/80 bg-clip-text"
+        >
+          Speak like a 5** — anytime, anywhere.
+        </motion.p>
+
+        <motion.p
+          variants={heroItemVariants}
+          className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-white/50"
+        >
+          Don&apos;t just practice; Simulate. Think it through with Guided
+          questions, then hear AI grow your ideas into a realistic four-student
+          discussion or a one-minute individual response — for both parts of
+          HKDSE Paper 4.
+        </motion.p>
+
+        <motion.div
+          variants={heroItemVariants}
+          className="mx-auto mt-8 flex max-w-4xl flex-wrap items-center justify-center gap-2 sm:gap-3"
+        >
+          {FLOW.map((step, idx) => (
+            <Fragment key={step.label}>
+              <div className="flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-sm text-white/85 backdrop-blur-sm">
+                <span aria-hidden="true">{step.icon}</span>
+                {step.label}
+              </div>
+              {/* Arrows only where the ribbon fits on one line. */}
+              {idx < FLOW.length - 1 && (
+                <ArrowRight className="hidden h-4 w-4 text-white/30 lg:block" />
+              )}
+            </Fragment>
+          ))}
+        </motion.div>
+
+        <motion.div variants={heroItemVariants} className="mt-10">
+          <Link href="/login">
+            <Button
+              size="lg"
+              className="h-12 px-8 text-base bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0 shadow-lg shadow-emerald-500/25 cursor-pointer"
+            >
+              <Rocket className="mr-2 h-5 w-5" />
+              Get Started Free
+            </Button>
+          </Link>
+        </motion.div>
+
+        <motion.div
+          variants={heroItemVariants}
+          className="mt-6 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 backdrop-blur-sm text-white/80 text-sm"
+        >
+          <Coins className="h-4 w-4 text-amber-400" />
+          <span>{creditsLine(welcomeCredits, generationCost, responseCost)}</span>
+        </motion.div>
+      </motion.div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Guided mode                                                         */
+/* ------------------------------------------------------------------ */
+
+const GUIDED_STEPS = [
+  {
+    icon: FileSearch,
+    title: "AI reads your paper",
+    desc: "Upload a past paper, a photo or a DOCX — or just type a topic. Guided mode picks out the topic, the background and every question prompt.",
+  },
+  {
+    icon: Lightbulb,
+    title: "You think, it asks",
+    desc: "One question at a time. Stuck? Tap “I'm not sure” for guiding questions that point your thinking without giving the answer away.",
+  },
+  {
+    icon: PencilLine,
+    title: "Write in any words you like",
+    desc: "English, Chinese or both. Short notes are fine — every idea counts, and there is no wrong answer.",
+  },
+  {
+    icon: Sparkles,
+    title: "AI grows your ideas",
+    desc: "The candidates agree, build on and politely challenge your points, and the Study Notes show exactly how each idea was developed.",
+  },
+];
+
+function GuidedSection() {
+  return (
+    <section className="px-4 py-20">
+      <div className="container mx-auto">
+        <SectionHeading
+          eyebrow="Guided mode"
+          badge="New · now the default"
+          title="Your ideas first. AI helps you grow them."
+          description="Most tools hand you a model answer to memorise. Guided mode makes you think first — just like in the real exam — then builds the discussion around what you wrote."
+        />
+
+        <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[1fr_1.1fr]">
+          <AnimatedSection className="space-y-5" staggerDelay={0.1}>
+            <motion.div variants={cardVariants}>
+              <ModeToggleMock />
+            </motion.div>
+            {GUIDED_STEPS.map(({ icon, title, desc }) => (
+              <FeatureItem key={title} icon={icon} title={title}>
+                {desc}
+              </FeatureItem>
+            ))}
+            <motion.p
+              variants={cardVariants}
+              className="rounded-xl border border-dashed px-4 py-3 text-sm leading-relaxed text-muted-foreground"
+            >
+              Guided thinking is free — credits are only used when you generate.
+              Prefer to skip ahead? Quick mode writes the whole discussion straight
+              away. Switch any time.
+            </motion.p>
+          </AnimatedSection>
+
+          <AnimatedSection>
+            <motion.div variants={cardVariants}>
+              <IdeaGrowthCard />
+            </motion.div>
+          </AnimatedSection>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Adjust Level                                                        */
+/* ------------------------------------------------------------------ */
+
+const ADJUST_POINTS = [
+  {
+    icon: Layers,
+    title: "Everything changes together",
+    desc: "Audio, transcript and Study Notes are rewritten as one, so the vocabulary table and strategies always match what you hear.",
+  },
+  {
+    icon: SlidersHorizontal,
+    title: "Same ideas, new language",
+    desc: "The arguments, speakers and length stay put. Simpler uses everyday words and short sentences; Advanced reaches for richer vocabulary and more complex structures.",
+  },
+  {
+    icon: History,
+    title: "Every version is kept",
+    desc: "Switch between levels any time in History, export any version to Word, and share all of them through the same access code.",
+  },
+];
+
+function AdjustSection({
+  adjustCost,
+  adjustResponseCost,
+}: Pick<LandingPageProps, "adjustCost" | "adjustResponseCost">) {
+  return (
+    <section className="bg-muted/30 px-4 py-20">
+      <div className="container mx-auto">
+        <SectionHeading
+          eyebrow="Adjust Level 調整程度"
+          badge="New"
+          title="Too hard or too easy? Change the level in one tap."
+          description="One tap rewrites the audio, transcript and Study Notes to suit your English level. The ideas, speakers and length stay the same — only the language changes."
+        />
+
+        <AnimatedSection className="mx-auto max-w-6xl">
+          <LevelLadder />
+        </AnimatedSection>
+
+        <AnimatedSection
+          className="mx-auto mt-10 grid max-w-5xl gap-6 sm:grid-cols-3"
+          staggerDelay={0.1}
+        >
+          {ADJUST_POINTS.map(({ icon, title, desc }) => (
+            <FeatureItem key={title} icon={icon} title={title}>
+              {desc}
+            </FeatureItem>
+          ))}
+        </AnimatedSection>
+
+        <p className="mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-xs text-muted-foreground">
+          <Coins className="h-3.5 w-3.5 text-amber-500" />
+          <span>
+            {costLabel(adjustCost, "discussion version")} ·{" "}
+            {costLabel(adjustResponseCost, "response version")} · free with your
+            own API key
+          </span>
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Listen anywhere                                                     */
+/* ------------------------------------------------------------------ */
+
+const LISTEN_POINTS = [
+  {
+    icon: QrCode,
+    title: "A code and a QR for every session",
+    desc: "They appear next to the audio in the app and on the Word export — nothing extra to set up.",
+  },
+  {
+    icon: Smartphone,
+    title: "Opens on any phone, no sign-in",
+    desc: "Scan the QR code or type the six-character code on the Listen page to hear the audio and read the transcript and Study Notes — perfect for the bus, or for sharing with classmates.",
+  },
+  {
+    icon: SlidersHorizontal,
+    title: "Levels travel with it",
+    desc: "Simpler and Advanced versions you have generated can be switched on the listening page too.",
+  },
+  {
+    icon: Download,
+    title: "Take it offline",
+    desc: "Download the MP3, or export the Word document with the transcript, Study Notes and QR code.",
+  },
+];
+
+function ListenSection() {
+  return (
+    <section className="px-4 py-20">
+      <div className="container mx-auto">
+        <SectionHeading
+          eyebrow="Listen 隨時隨地聽"
+          badge="New"
+          title="Scan once. Listen anywhere — no sign-in needed."
+          description="Every session gets an access code and a QR code, in the app and on the Word export. Scan it on any phone to open a public page with the audio, transcript and Study Notes."
+        />
+
+        <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1.1fr_1fr]">
+          <AnimatedSection>
+            <motion.div variants={cardVariants}>
+              <ListenShowcase />
+            </motion.div>
+          </AnimatedSection>
+
+          <AnimatedSection className="space-y-6" staggerDelay={0.1}>
+            {LISTEN_POINTS.map(({ icon, title, desc }) => (
+              <FeatureItem key={title} icon={icon} title={title}>
+                {desc}
+              </FeatureItem>
+            ))}
+          </AnimatedSection>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Features                                                            */
+/* ------------------------------------------------------------------ */
+
+const FEATURES = [
+  { icon: Users, key: "group", color: "text-emerald-600 dark:text-emerald-400", title: "Group Discussion (Part A)", desc: "Realistic 4-student interactions with authentic voices, turn-taking and strategies modelled after HKDSE Paper 4 Part A." },
+  { icon: User, key: "respond", color: "text-cyan-600 dark:text-cyan-400", title: "Individual Response (Part B)", desc: "Practise 1-minute responses to exam-style questions with natural speech, targeted feedback and exam-appropriate language — in your choice of voice." },
+  { icon: Upload, key: "upload", color: "text-blue-600 dark:text-blue-400", title: "Snap, Upload, Speak", desc: "Upload images, PDFs or DOCX files — or just type a topic — to generate a custom speaking simulation on the fly." },
+  { icon: Zap, key: "depth", color: "text-teal-600 dark:text-teal-400", title: "Normal or Deeper", desc: "Choose a standard discussion, or go Deeper for more ideas and elaboration when you want a challenge." },
+  { icon: Volume2, key: "tts", color: "text-sky-600 dark:text-sky-400", title: "Natural Voices", desc: "A distinct AI voice for each candidate with exam-appropriate intonation — and your pick of voice for individual responses." },
+  { icon: BookOpen, key: "notes", color: "text-purple-600 dark:text-purple-400", title: "Comprehensive Study Notes", desc: "Ideas 內容要點, Language 語言學習 and Communication Strategies 溝通策略, written in English and Traditional Chinese." },
+  { icon: Target, key: "exam", color: "text-rose-600 dark:text-rose-400", title: "Exam-Specific Vocabulary", desc: "Master the exact phrases, discourse markers and expressions that HKDSE examiners look for." },
+  { icon: FileText, key: "export", color: "text-amber-600 dark:text-amber-400", title: "Export & History", desc: "Every session is saved with its level versions. Download the MP3 or export a Word document to study offline." },
+];
+
+function FeaturesSection() {
+  return (
+    <section className="bg-muted/30 px-4 py-20">
+      <div className="container mx-auto">
+        <SectionHeading
+          eyebrow="Features"
+          title="Everything you need for Paper 4"
+          description="Both parts of HKDSE Paper 4 — group discussion and individual response — powered by cutting-edge AI."
+        />
+        <AnimatedSection className="mx-auto grid max-w-6xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {FEATURES.map(({ icon: Icon, key, color, title, desc }) => (
+            <motion.div
+              key={key}
+              variants={cardVariants}
+              className={`rounded-2xl p-5 ${glassCard} group hover:scale-[1.02] transition-transform duration-300`}
+            >
+              <div className={`mb-3 rounded-xl bg-white/10 p-2.5 inline-block ${color}`}>
+                <Icon className="h-5 w-5" />
+              </div>
+              <h3 className="font-semibold text-base mb-1">{title}</h3>
+              <p className="text-sm text-muted-foreground leading-relaxed">{desc}</p>
+            </motion.div>
+          ))}
+        </AnimatedSection>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* How it works                                                        */
+/* ------------------------------------------------------------------ */
+
+interface JourneyStep {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+}
+
+const DISCUSSION_JOURNEY: JourneyStep[] = [
+  { icon: Upload, label: "Upload the exam paper or type a topic" },
+  { icon: Lightbulb, label: "Think it through with Guided questions" },
+  { icon: Brain, label: "AI builds a 4-student discussion around your ideas" },
+  { icon: SlidersHorizontal, label: "Adjust the level — Simpler or Advanced" },
+  { icon: Headphones, label: "Listen, read the transcript & Study Notes" },
+  { icon: FileText, label: "Export to Word or listen on your phone" },
+];
+
+const RESPONSE_JOURNEY: JourneyStep[] = [
+  { icon: Upload, label: "Upload the paper or type a question" },
+  { icon: MessageSquareText, label: "AI extracts the Part B questions for you to pick" },
+  { icon: Lightbulb, label: "Think it through with Guided questions" },
+  { icon: Brain, label: "AI builds your 1-minute response around your ideas" },
+  { icon: SlidersHorizontal, label: "Adjust the level — Simpler or Advanced" },
+  { icon: Headphones, label: "Listen, review the Study Notes & export" },
+];
+
+function JourneyColumn({
+  icon: Icon,
+  title,
+  iconClass,
+  activeBadge,
+  steps,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  title: string;
+  iconClass: string;
+  activeBadge: string;
+  steps: JourneyStep[];
+}) {
+  return (
+    <div>
+      <div className="mb-6 flex items-center gap-2">
+        <div className={cn("rounded-lg p-2", iconClass)}>
+          <Icon className="h-5 w-5" />
+        </div>
+        <h3 className="text-lg font-bold">{title}</h3>
+      </div>
+      <AnimatedSection staggerDelay={0.08}>
+        {steps.map(({ icon: StepIcon, label }, idx) => (
+          <motion.div
+            key={label}
+            variants={cardVariants}
+            className="relative flex items-center gap-4"
+          >
+            <div className="relative flex flex-col items-center">
+              <div
+                className={cn(
+                  "flex items-center justify-center w-9 h-9 rounded-full text-xs font-bold text-white shrink-0",
+                  idx === 0 ? activeBadge : "bg-gradient-to-br from-slate-500 to-slate-600"
+                )}
+              >
+                {String(idx + 1).padStart(2, "0")}
+              </div>
+              {idx < steps.length - 1 && (
+                <div className="w-0.5 h-10 bg-gradient-to-b from-border to-transparent" />
+              )}
+            </div>
+            <div className={cn("flex items-center gap-3", idx < steps.length - 1 && "pb-10")}>
+              <div className="p-1.5 rounded-lg bg-muted">
+                <StepIcon className="h-3.5 w-3.5 text-muted-foreground" />
+              </div>
+              <span className="font-medium text-sm">{label}</span>
             </div>
           </motion.div>
+        ))}
+      </AnimatedSection>
+    </div>
+  );
+}
 
-          <motion.h1
-            variants={heroItemVariants}
-            className="text-6xl sm:text-8xl font-extrabold tracking-tighter text-white"
+function JourneySection() {
+  return (
+    <section className="px-4 py-20">
+      <div className="container mx-auto">
+        <SectionHeading
+          eyebrow="How It Works"
+          title="Your Paper 4 Journey"
+          description="The same rhythm for both parts of the exam — think, listen, adjust, then take it with you."
+        />
+        <div className="grid gap-8 sm:grid-cols-2 max-w-5xl mx-auto">
+          <JourneyColumn
+            icon={Users}
+            title="Part A: Group Discussion"
+            iconClass="bg-emerald-100 dark:bg-emerald-900/30"
+            activeBadge="bg-gradient-to-br from-emerald-500 to-teal-500"
+            steps={DISCUSSION_JOURNEY}
+          />
+          <JourneyColumn
+            icon={User}
+            title="Part B: Individual Response"
+            iconClass="bg-cyan-100 dark:bg-cyan-900/30"
+            activeBadge="bg-gradient-to-br from-cyan-500 to-blue-500"
+            steps={RESPONSE_JOURNEY}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Skills                                                              */
+/* ------------------------------------------------------------------ */
+
+const SKILLS = [
+  "Developing Your Own Ideas",
+  "Agreeing & Disagreeing",
+  "Turn-Taking",
+  "Clarification",
+  "Elaboration",
+  "Giving Examples",
+  "Summarizing",
+  "Persuasion",
+  "Active Listening",
+  "Discourse Markers",
+  "Expressing Opinions",
+  "Giving Justifications",
+  "Time Management",
+  "Organizing Ideas",
+];
+
+function SkillsSection() {
+  return (
+    <section className="bg-muted/30 px-4 py-20">
+      <div className="container mx-auto">
+        <SectionHeading eyebrow="Skills" title={"Skills You'll Master"} />
+        <AnimatedSection className="flex flex-wrap justify-center gap-3 max-w-3xl mx-auto">
+          {SKILLS.map((skill) => (
+            <motion.span
+              key={skill}
+              variants={pillVariants}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium bg-white/60 dark:bg-white/10 border border-white/30 dark:border-white/10 backdrop-blur-sm"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+              {skill}
+            </motion.span>
+          ))}
+        </AnimatedSection>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Final CTA                                                           */
+/* ------------------------------------------------------------------ */
+
+function FinalCta() {
+  return (
+    <section className="relative py-24 px-4 overflow-hidden bg-gradient-to-b from-[#0f172a] via-[#1e293b] to-[#0f172a]">
+      <GalaxyBackground />
+      <div className="relative z-10 container mx-auto text-center">
+        <AnimatedSection>
+          <motion.h2
+            variants={sectionTitleVariants}
+            className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white mb-4"
           >
-            Mr.
-            <span className="inline-block mx-1">🆖</span>
-            <span className="bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 bg-clip-text text-transparent">
-              DiscussAI
-            </span>
-          </motion.h1>
-
+            Ready to speak like a 5**?
+          </motion.h2>
           <motion.p
-            variants={heroItemVariants}
-            className="mt-3 text-2xl sm:text-3xl font-medium italic text-white/60 bg-gradient-to-r from-emerald-300/80 via-teal-300/80 to-cyan-300/80 bg-clip-text"
+            variants={sectionTitleVariants}
+            className="text-white/50 mb-8 max-w-xl mx-auto"
           >
-            Speak like a 5** — anytime, anywhere.
+            Think it through, hear it discussed, adjust the level, and take it
+            with you — for both parts of HKDSE Paper 4.
           </motion.p>
-
-          <motion.p
-            variants={heroItemVariants}
-            className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-white/50"
-          >
-            Don&apos;t just practice; Simulate. Master both parts of HKDSE Paper 4 —
-            from realistic group discussions to individual response practice.
-            Transform any topic into natural-voiced conversations with
-            exam-specific vocabulary, smart study notes, and strategies modeled
-            after real exam success.
-          </motion.p>
-
-          <motion.div variants={heroItemVariants} className="mt-10">
+          <motion.div variants={heroItemVariants}>
             <Link href="/login">
               <Button
                 size="lg"
                 className="h-12 px-8 text-base bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0 shadow-lg shadow-emerald-500/25 cursor-pointer"
               >
-                <Rocket className="mr-2 h-5 w-5" />
-                Get Started Free
+                <GoogleIcon />
+                Sign in with Google
+                <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
           </motion.div>
+        </AnimatedSection>
+      </div>
+    </section>
+  );
+}
 
-          <motion.div
-            variants={heroItemVariants}
-            className="mt-6 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 backdrop-blur-sm text-white/80 text-sm"
-          >
-            <Coins className="h-4 w-4 text-amber-400" />
-            <span>
-              {welcomeCredits} free credits — {Math.floor(welcomeCredits / generationCost)} discussions &amp; {Math.floor(welcomeCredits / responseCost)} individual responses!
-            </span>
-          </motion.div>
-        </motion.div>
-      </section>
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
 
-      <WaveDivider />
-
-      <section className="py-20 px-4 bg-muted/30">
-        <div className="container mx-auto">
-          <AnimatedSection>
-            <motion.span
-              variants={sectionTitleVariants}
-              className="block text-center text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-3"
-            >
-              Features
-            </motion.span>
-            <motion.h2
-              variants={sectionTitleVariants}
-              className="text-3xl sm:text-5xl font-bold tracking-tight text-center mb-4"
-            >
-              Powerful Features
-            </motion.h2>
-            <motion.div
-              variants={sectionTitleVariants}
-              className="w-24 h-1 bg-gradient-to-r from-emerald-500 to-teal-500 mx-auto rounded-full mb-4"
-            />
-            <motion.p
-              variants={sectionTitleVariants}
-              className="text-center text-muted-foreground mb-12 max-w-xl mx-auto"
-            >
-              Both parts of HKDSE Paper 4 — group discussion and individual response — powered by cutting-edge AI.
-            </motion.p>
-          </AnimatedSection>
-
-          <AnimatedSection className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 max-w-6xl mx-auto">
-            {features.map(({ icon: Icon, key, color, title, desc }) => (
-              <motion.div
-                key={key}
-                variants={cardVariants}
-                className={`rounded-2xl p-5 ${glassCard} group hover:scale-[1.02] transition-transform duration-300`}
-              >
-                <div className={`mb-3 p-2.5 rounded-xl bg-white/10 inline-block ${color}`}>
-                  <Icon className="h-5 w-5" />
-                </div>
-                <h3 className="font-semibold text-base mb-1">{title}</h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">{desc}</p>
-              </motion.div>
-            ))}
-          </AnimatedSection>
-        </div>
-      </section>
-
-      <section className="py-20 px-4">
-        <div className="container mx-auto">
-          <AnimatedSection>
-            <motion.span
-              variants={sectionTitleVariants}
-              className="block text-center text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-3"
-            >
-              How It Works
-            </motion.span>
-            <motion.h2
-              variants={sectionTitleVariants}
-              className="text-3xl sm:text-5xl font-bold tracking-tight text-center mb-4"
-            >
-              Your Paper 4 Journey
-            </motion.h2>
-            <motion.div
-              variants={sectionTitleVariants}
-              className="w-24 h-1 bg-gradient-to-r from-emerald-500 to-teal-500 mx-auto rounded-full mb-12"
-            />
-          </AnimatedSection>
-
-          <div className="grid gap-8 sm:grid-cols-2 max-w-5xl mx-auto">
-            <div>
-              <AnimatedSection className="space-y-0" staggerDelay={0.08}>
-                <div className="flex items-center gap-2 mb-6">
-                  <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900/30">
-                    <Users className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                  </div>
-                  <h3 className="text-lg font-bold">Part A: Group Discussion</h3>
-                </div>
-                {discussionJourney.map(({ num, icon: Icon, key, label }, idx) => (
-                  <motion.div
-                    key={key}
-                    variants={cardVariants}
-                    className="relative flex items-center gap-4"
-                  >
-                    <div className="relative flex flex-col items-center">
-                      <div className={`flex items-center justify-center w-9 h-9 rounded-full text-xs font-bold text-white shrink-0 ${idx === 0 ? "bg-gradient-to-br from-emerald-500 to-teal-500" : "bg-gradient-to-br from-slate-500 to-slate-600"}`}>
-                        {num.toString().padStart(2, "0")}
-                      </div>
-                      {idx < discussionJourney.length - 1 && (
-                        <div className="w-0.5 h-10 bg-gradient-to-b from-border to-transparent" />
-                      )}
-                    </div>
-                    <div className={`flex items-center gap-3 ${idx < discussionJourney.length - 1 ? "pb-10" : ""}`}>
-                      <div className="p-1.5 rounded-lg bg-muted">
-                        <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-                      </div>
-                      <span className="font-medium text-sm">{label}</span>
-                    </div>
-                  </motion.div>
-                ))}
-              </AnimatedSection>
-            </div>
-
-            <div>
-              <AnimatedSection className="space-y-0" staggerDelay={0.08}>
-                <div className="flex items-center gap-2 mb-6">
-                  <div className="p-2 rounded-lg bg-cyan-100 dark:bg-cyan-900/30">
-                    <User className="h-5 w-5 text-cyan-600 dark:text-cyan-400" />
-                  </div>
-                  <h3 className="text-lg font-bold">Part B: Individual Response</h3>
-                </div>
-                {responseJourney.map(({ num, icon: Icon, key, label }, idx) => (
-                  <motion.div
-                    key={key}
-                    variants={cardVariants}
-                    className="relative flex items-center gap-4"
-                  >
-                    <div className="relative flex flex-col items-center">
-                      <div className={`flex items-center justify-center w-9 h-9 rounded-full text-xs font-bold text-white shrink-0 ${idx === 0 ? "bg-gradient-to-br from-cyan-500 to-blue-500" : "bg-gradient-to-br from-slate-500 to-slate-600"}`}>
-                        {num.toString().padStart(2, "0")}
-                      </div>
-                      {idx < responseJourney.length - 1 && (
-                        <div className="w-0.5 h-10 bg-gradient-to-b from-border to-transparent" />
-                      )}
-                    </div>
-                    <div className={`flex items-center gap-3 ${idx < responseJourney.length - 1 ? "pb-10" : ""}`}>
-                      <div className="p-1.5 rounded-lg bg-muted">
-                        <Icon className="h-3.5 w-3.5 text-muted-foreground" />
-                      </div>
-                      <span className="font-medium text-sm">{label}</span>
-                    </div>
-                  </motion.div>
-                ))}
-              </AnimatedSection>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-20 px-4 bg-muted/30">
-        <div className="container mx-auto">
-          <AnimatedSection>
-            <motion.span
-              variants={sectionTitleVariants}
-              className="block text-center text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-3"
-            >
-              Skills
-            </motion.span>
-            <motion.h2
-              variants={sectionTitleVariants}
-              className="text-3xl sm:text-5xl font-bold tracking-tight text-center mb-4"
-            >
-              Skills You&apos;ll Master
-            </motion.h2>
-            <motion.div
-              variants={sectionTitleVariants}
-              className="w-24 h-1 bg-gradient-to-r from-emerald-500 to-teal-500 mx-auto rounded-full mb-12"
-            />
-          </AnimatedSection>
-
-          <AnimatedSection className="flex flex-wrap justify-center gap-3 max-w-3xl mx-auto">
-            {skills.map((skill) => (
-              <motion.span
-                key={skill}
-                variants={pillVariants}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium bg-white/60 dark:bg-white/10 border border-white/30 dark:border-white/10 backdrop-blur-sm"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                {skill}
-              </motion.span>
-            ))}
-          </AnimatedSection>
-        </div>
-      </section>
-
-      <section className="relative py-24 px-4 overflow-hidden bg-gradient-to-b from-[#0f172a] via-[#1e293b] to-[#0f172a]">
-        <GalaxyBackground />
-        <div className="relative z-10 container mx-auto text-center">
-          <AnimatedSection>
-            <motion.h2
-              variants={sectionTitleVariants}
-              className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white mb-4"
-            >
-              Ready to Ace HKDSE Paper 4?
-            </motion.h2>
-            <motion.p
-              variants={sectionTitleVariants}
-              className="text-white/50 mb-8 max-w-xl mx-auto"
-            >
-              Join thousands of students mastering both parts of Paper 4 — group discussions and individual responses.
-            </motion.p>
-            <motion.div variants={heroItemVariants}>
-              <Link href="/login">
-                <Button
-                  size="lg"
-                  className="h-12 px-8 text-base bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0 shadow-lg shadow-emerald-500/25 cursor-pointer"
-                >
-                  <GoogleIcon />
-                  Sign in with Google
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-            </motion.div>
-          </AnimatedSection>
-        </div>
-      </section>
-    </div>
+export function LandingPage({
+  welcomeCredits,
+  generationCost,
+  responseCost,
+  adjustCost,
+  adjustResponseCost,
+}: LandingPageProps) {
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="relative">
+        <Hero
+          welcomeCredits={welcomeCredits}
+          generationCost={generationCost}
+          responseCost={responseCost}
+        />
+        <WaveDivider />
+        <GuidedSection />
+        <AdjustSection adjustCost={adjustCost} adjustResponseCost={adjustResponseCost} />
+        <ListenSection />
+        <FeaturesSection />
+        <JourneySection />
+        <SkillsSection />
+        <FinalCta />
+      </div>
+    </MotionConfig>
   );
 }
