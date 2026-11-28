@@ -19,8 +19,9 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { Coins, CheckCircle, XCircle, Loader2, Star, ShoppingCart, KeyRound, Zap, Package, Users, User, Activity } from "lucide-react";
+import { Coins, CheckCircle, XCircle, Loader2, Star, ShoppingCart, KeyRound, Zap, Package, Users, User, Activity, CalendarClock } from "lucide-react";
 import { SettingsDialog } from "@/components/settings-dialog";
+import { cn } from "@/lib/utils";
 
 interface PlanConfig {
   key: string;
@@ -50,7 +51,7 @@ interface UsageRecord {
 export default function CreditsPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { balance, refreshBalance } = useCredits();
+  const { balance, monthlyBalance, refreshBalance } = useCredits();
   const [plans, setPlans] = useState<PlanConfig[]>([]);
   const [generationCost, setGenerationCost] = useState(10);
   const [responseCost, setResponseCost] = useState(2);
@@ -60,6 +61,7 @@ export default function CreditsPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const isSuccess = searchParams.get("success") === "true";
   const isCanceled = searchParams.get("canceled") === "true";
+  const hasMonthlyCredits = (monthlyBalance ?? 0) > 0;
 
   useEffect(() => {
     if (isSuccess) {
@@ -149,13 +151,25 @@ export default function CreditsPage() {
         </div>
       )}
 
-      <div className="flex items-center justify-center gap-2 mb-8 p-4 rounded-lg bg-muted">
+      <div
+        className={cn(
+          "flex items-center justify-center gap-2 p-4 rounded-lg bg-muted",
+          hasMonthlyCredits ? "mb-2" : "mb-8"
+        )}
+      >
         <Coins className="h-5 w-5" />
         <span className="text-lg font-semibold">
           {balance !== null ? balance : "..."} Credits
         </span>
         <span className="text-muted-foreground">remaining</span>
       </div>
+
+      {hasMonthlyCredits && (
+        <p className="mb-8 flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
+          <CalendarClock className="h-4 w-4 shrink-0" />
+          Includes {monthlyBalance} monthly credits. Unused monthly credits reset on the 1st of each month.
+        </p>
+      )}
 
       <div className="grid gap-6 md:grid-cols-2 mb-8 pt-4">
         {plans.map((plan) => {

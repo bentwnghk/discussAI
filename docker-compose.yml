@@ -55,6 +55,10 @@ services:
       STRIPE_PLAN_B_PRICE_HKD: ${STRIPE_PLAN_B_PRICE_HKD:-49}
       WELCOME_CREDITS: ${WELCOME_CREDITS:-20}
       GENERATION_COST: ${GENERATION_COST:-10}
+      # Comma-separated email addresses and/or domains whose users receive
+      # SPECIAL_MONTHLY_CREDITS at the start of every month (reset monthly).
+      SPECIAL_ACCESS_EMAILS: ${SPECIAL_ACCESS_EMAILS:-}
+      SPECIAL_MONTHLY_CREDITS: ${SPECIAL_MONTHLY_CREDITS:-0}
       AUDIO_TTL_DAYS: ${AUDIO_TTL_DAYS:-365}
       CRON_SECRET: ${CRON_SECRET}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}

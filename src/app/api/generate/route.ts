@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
     const result = studentIdeasSchema.safeParse(parsedIdeas);
     if (!result.success) {
       if (creditsDeducted) {
-        await refundCredits(userId, getGenerationCost(), "Refund: invalid student ideas");
+        await refundCredits(userId, getGenerationCost(), "Refund: invalid student ideas", generationId);
       }
       return NextResponse.json({ error: "Invalid ideas." }, { status: 400 });
     }
@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
 
           if (files.length === 0 && preExtractedTexts.length === 0) {
             if (creditsDeducted) {
-              await refundCredits(userId!, getGenerationCost(), "Refund: no files uploaded");
+              await refundCredits(userId!, getGenerationCost(), "Refund: no files uploaded", generationId);
             }
             sendEvent(controller, { type: "error", message: "Please upload at least one file." });
             controller.close();
@@ -165,7 +165,7 @@ export async function POST(req: NextRequest) {
         } else if (inputMethod === "Enter Topic") {
           if (!textInput.trim()) {
             if (creditsDeducted) {
-              await refundCredits(userId!, getGenerationCost(), "Refund: empty topic");
+              await refundCredits(userId!, getGenerationCost(), "Refund: empty topic", generationId);
             }
             sendEvent(controller, { type: "error", message: "Please enter a topic." });
             controller.close();
@@ -177,7 +177,7 @@ export async function POST(req: NextRequest) {
           if (topicLabelOverride) topicLabel = topicLabelOverride;
         } else {
           if (creditsDeducted) {
-            await refundCredits(userId!, getGenerationCost(), "Refund: invalid input method");
+            await refundCredits(userId!, getGenerationCost(), "Refund: invalid input method", generationId);
           }
           sendEvent(controller, { type: "error", message: "Invalid input method." });
           controller.close();
@@ -186,7 +186,7 @@ export async function POST(req: NextRequest) {
 
         if (!fullText.trim()) {
           if (creditsDeducted) {
-            await refundCredits(userId!, getGenerationCost(), "Refund: no text content");
+            await refundCredits(userId!, getGenerationCost(), "Refund: no text content", generationId);
           }
           sendEvent(controller, { type: "error", message: "No text content to process." });
           controller.close();

@@ -43,6 +43,13 @@
       "when": 1795849932636,
       "tag": "0005_right_typhoid_mary",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795880766612,
+      "tag": "0006_glamorous_roulette",
+      "breakpoints": true
     }
   ]
 }

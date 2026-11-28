@@ -86,6 +86,10 @@ export const credits = pgTable("credits", {
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   balance: integer("balance").notNull().default(0),
+  // Monthly grant for special-access users (SPECIAL_ACCESS_EMAILS). Spent before
+  // `balance`; whatever is left when "monthlyPeriod" (YYYY-MM) changes is discarded.
+  monthlyBalance: integer("monthlyBalance").notNull().default(0),
+  monthlyPeriod: varchar("monthlyPeriod", { length: 7 }),
   updatedAt: timestamp("updatedAt", { mode: "date" }).defaultNow().notNull(),
 });
 
@@ -95,6 +99,11 @@ export const creditTransactions = pgTable("credit_transactions", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   amount: integer("amount").notNull(),
+  // Part of `amount` that came from / went back to the monthly grant (always >= 0),
+  // so refunds return credits to the pool they were taken from. "monthlyPeriod"
+  // is that pool's month (YYYY-MM); NULL when no monthly credits were involved.
+  monthlyAmount: integer("monthlyAmount").notNull().default(0),
+  monthlyPeriod: varchar("monthlyPeriod", { length: 7 }),
   type: varchar("type", { length: 30 }).notNull(),
   description: text("description"),
   stripeSessionId: text("stripeSessionId"),

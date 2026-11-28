@@ -13,6 +13,8 @@ import { useSession } from "next-auth/react";
 
 interface CreditsContextType {
   balance: number | null;
+  /** Part of `balance` that is this month's special-access grant and resets next month. */
+  monthlyBalance: number | null;
   loading: boolean;
   refreshBalance: () => Promise<void>;
 }
@@ -21,6 +23,7 @@ const CreditsContext = createContext<CreditsContextType | null>(null);
 
 export function CreditsProvider({ children }: { children: ReactNode }) {
   const [balance, setBalance] = useState<number | null>(null);
+  const [monthlyBalance, setMonthlyBalance] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const { status } = useSession();
   const hasFetchedRef = useRef(false);
@@ -31,6 +34,7 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
       if (res.ok) {
         const data = await res.json();
         setBalance(data.balance);
+        setMonthlyBalance(typeof data.monthlyBalance === "number" ? data.monthlyBalance : 0);
       }
     } catch {
     } finally {
@@ -46,7 +50,7 @@ export function CreditsProvider({ children }: { children: ReactNode }) {
   }, [status, refreshBalance]);
 
   return (
-    <CreditsContext.Provider value={{ balance, loading, refreshBalance }}>
+    <CreditsContext.Provider value={{ balance, monthlyBalance, loading, refreshBalance }}>
       {children}
     </CreditsContext.Provider>
   );

@@ -360,10 +360,26 @@ An admin dashboard for monitoring app usage, purchases, and user activity. Acces
 | Aspect | Details |
 | --- | --- |
 | 🎁 __Welcome Credits__ | 20 free credits on first sign-in |
+| 🗓️ __Monthly Credits__ | Fixed grant for special-access users at the start of each month (see below) |
 | 💰 __Cost per Generation__ | 10 credits per discussion |
 | 🔑 __Own API Key__ | Bring your own OpenAI-compatible key to bypass credit charges |
 | 💳 __Stripe Payments__ | One-time purchases in HKD (card, Alipay, WeChat Pay) |
 | 📊 __Two Plans__ | Configurable Plan A & Plan B with different credit amounts |
+
+### Monthly Credits (Special Access)
+
+Users who sign in with a matching email address or domain receive a fixed number of credits at the beginning of every month.
+
+| Aspect | Details |
+| --- | --- |
+| 👥 __Who__ | Emails/domains listed in `SPECIAL_ACCESS_EMAILS` — e.g. `student@school.edu.hk,school.edu.hk,@edu.hk` (an entry without `@` is a domain; exact email entries must match fully) |
+| 💰 __How many__ | `SPECIAL_MONTHLY_CREDITS` per user per month |
+| 📅 __When__ | Granted on the first sign-in of each month (Hong Kong time), or on the user's next visit if their session spans the month boundary — no cron job needed |
+| ♻️ __Reset__ | Unused monthly credits are discarded at the start of the next month; they never carry over |
+| 🥇 __Spent first__ | Generations consume monthly credits before welcome/purchased credits, so paid credits are never lost |
+| 🔁 __Refunds__ | Refunded credits return to the pool they were taken from |
+| 📝 __Changing the list__ | Evaluated at each monthly reset: a newly listed email is granted at its next sign-in; a removed one stops receiving grants the next month (that month's remaining credits are kept) |
+| 💳 __Purchased credits__ | Unaffected by the monthly reset — they carry forward as usual |
 
 ---
 
@@ -465,7 +481,7 @@ src/
 │   │   ├── admin/             # Admin dashboard (usage, purchases, sign-ins)
 │   │   ├── discuss/            # Main discussion generation page + history detail
 │   │   ├── history/            # Session history + detail view
-│   │   └── credits/            # Credit purchase page
+│   │   └── credits/            # Credit purchase page + monthly credits breakdown
 │   ├── (auth)/                 # Unauthenticated routes (login, error)
 │   ├── listen/                 # Public access code listening page
 │   └── api/                    # API route handlers
@@ -494,6 +510,7 @@ src/
 │   ├── tts/                    # Text-to-speech generation
 │   ├── auth.ts                 # NextAuth v5 configuration
 │   ├── admin.ts                # Admin email validation helper
+│   ├── special-access.ts       # SPECIAL_ACCESS_EMAILS matching + monthly grant amount
 │   ├── stripe.ts               # Stripe client + plan definitions
 │   └── utils.ts                # Utility functions (cn)
 └── types/                      # TypeScript types + speaker mappings
@@ -517,7 +534,7 @@ src/
 | `/api/stripe/webhook` | POST | Stripe webhook handler |
 | `/api/credits/refund` | POST | Refund credits |
 | `/api/user/api-key` | GET/PUT | Manage user API key |
-| `/api/user/credits` | GET | Get credit balance |
+| `/api/user/credits` | GET | Get credit balance (total + monthly portion) |
 | `/api/user/purchases` | GET | Get purchase history |
 | `/api/admin/discussions` | GET | All users' discussions (admin only) |
 | `/api/admin/purchases` | GET | All users' purchases (admin only) |
@@ -546,6 +563,8 @@ See [`.env.example`](.env.example) for the full list. Key variables:
 | `AUDIO_TTL_DAYS` | Audio file retention period (default: 365) |
 | `CRON_SECRET` | Secret for cron job endpoints |
 | `ADMIN_EMAIL` | Comma-separated admin email addresses |
+| `SPECIAL_ACCESS_EMAILS` | Comma-separated emails/domains granted monthly credits (optional) |
+| `SPECIAL_MONTHLY_CREDITS` | Credits granted monthly to those users; `0` disables (default: 0) |
 | `NEXTAUTH_URL` | App URL for auth callbacks |
 
 ---

@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
 
   if (!text.trim()) {
     if (creditsDeducted) {
-      await refundCredits(userId, getResponseCost(), "Refund: no text content");
+      await refundCredits(userId, getResponseCost(), "Refund: no text content", generationId);
     }
     return NextResponse.json(
       { error: "No text content to process." },
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     const result = studentIdeasSchema.safeParse(body.studentIdeas);
     if (!result.success) {
       if (creditsDeducted) {
-        await refundCredits(userId, getResponseCost(), "Refund: invalid student ideas");
+        await refundCredits(userId, getResponseCost(), "Refund: invalid student ideas", generationId);
       }
       return NextResponse.json({ error: "Invalid ideas." }, { status: 400 });
     }

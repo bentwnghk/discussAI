@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
-import { credits, creditTransactions, purchases } from "@/lib/db/schema";
+import { credits, creditTransactions, purchases, users } from "@/lib/db/schema";
 import { eq, sql, and, inArray } from "drizzle-orm";
+import { getSpecialMonthlyCredits, isSpecialAccessEmail } from "@/lib/special-access";
 
 const WELCOME_CREDITS = parseInt(process.env.WELCOME_CREDITS || "20", 10);
 const GENERATION_COST = parseInt(process.env.GENERATION_COST || "10", 10);
@@ -49,12 +50,124 @@ export async function ensureCreditsRecord(userId: string): Promise<void> {
   }
 }
 
-export async function getCreditBalance(userId: string): Promise<number> {
-  const [row] = await db
-    .select({ balance: credits.balance })
+/** Transaction handle passed to `db.transaction` callbacks. */
+type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// The monthly grant is issued and reset by calendar month in Hong Kong time,
+// the time zone the app uses for all displayed dates.
+const monthlyPeriodFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Hong_Kong",
+  year: "numeric",
+  month: "2-digit",
+});
+
+/** The current "YYYY-MM" monthly period, in the credits time zone. */
+function getCurrentMonthlyPeriod(): string {
+  const parts = monthlyPeriodFormatter.formatToParts(new Date());
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  return `${year}-${month}`;
+}
+
+export interface CreditSummary {
+  /** Total spendable credits: purchased and welcome credits plus the current month's grant. */
+  balance: number;
+  /** Part of `balance` that is this month's special-access grant. It resets next month. */
+  monthlyBalance: number;
+}
+
+/** A user's credits row, joined with the email that decides special access. */
+interface CreditsRow {
+  balance: number;
+  monthlyBalance: number;
+  monthlyPeriod: string | null;
+  email: string;
+}
+
+/** Loads a user's credits row with a row lock, so concurrent deductions cannot overspend. */
+async function lockCreditsRow(
+  tx: DbTransaction,
+  userId: string
+): Promise<CreditsRow | undefined> {
+  const [row] = await tx
+    .select({
+      balance: credits.balance,
+      monthlyBalance: credits.monthlyBalance,
+      monthlyPeriod: credits.monthlyPeriod,
+      email: users.email,
+    })
     .from(credits)
+    .innerJoin(users, eq(users.id, credits.userId))
+    .where(eq(credits.userId, userId))
+    .for("update", { of: credits });
+  return row;
+}
+
+/**
+ * Moves the user's monthly credits onto the current month: leftover credits from
+ * the previous month are discarded (they never carry over) and the fixed grant
+ * is added again for special-access users. Does nothing once the row is already
+ * on the current month. Updates `row` to match. The row must be locked.
+ */
+async function rolloverMonthlyCredits(
+  tx: DbTransaction,
+  userId: string,
+  row: CreditsRow
+): Promise<void> {
+  const period = getCurrentMonthlyPeriod();
+  if (row.monthlyPeriod === period) return;
+
+  if (row.monthlyBalance > 0) {
+    await tx.insert(creditTransactions).values({
+      userId,
+      amount: -row.monthlyBalance,
+      monthlyAmount: row.monthlyBalance,
+      monthlyPeriod: row.monthlyPeriod,
+      type: "monthly_reset",
+      description: `Unused monthly credits expired (${row.monthlyPeriod})`,
+    });
+  }
+
+  const granted = isSpecialAccessEmail(row.email) ? getSpecialMonthlyCredits() : 0;
+  await tx
+    .update(credits)
+    .set({ monthlyPeriod: period, monthlyBalance: granted, updatedAt: new Date() })
     .where(eq(credits.userId, userId));
-  return row?.balance ?? 0;
+
+  if (granted > 0) {
+    await tx.insert(creditTransactions).values({
+      userId,
+      amount: granted,
+      monthlyAmount: granted,
+      monthlyPeriod: period,
+      type: "monthly_grant",
+      description: `Monthly credits for ${period}`,
+    });
+  }
+
+  row.monthlyPeriod = period;
+  row.monthlyBalance = granted;
+}
+
+/** Run on sign-in, so a new month's grant is in place before the user does anything else. */
+export async function syncMonthlyCredits(userId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const row = await lockCreditsRow(tx, userId);
+    if (row) await rolloverMonthlyCredits(tx, userId, row);
+  });
+}
+
+export async function getCreditSummary(userId: string): Promise<CreditSummary> {
+  return db.transaction(async (tx) => {
+    const row = await lockCreditsRow(tx, userId);
+    if (!row) return { balance: 0, monthlyBalance: 0 };
+
+    await rolloverMonthlyCredits(tx, userId, row);
+    return {
+      balance: row.balance + row.monthlyBalance,
+      monthlyBalance: row.monthlyBalance,
+    };
+  });
 }
 
 export async function deductCredits(
@@ -62,59 +175,114 @@ export async function deductCredits(
   amount: number,
   description: string
 ): Promise<{ success: boolean; balance: number; transactionId?: string; error?: string }> {
-  const [row] = await db
-    .select({ balance: credits.balance })
-    .from(credits)
-    .where(eq(credits.userId, userId));
+  return db.transaction(async (tx) => {
+    const row = await lockCreditsRow(tx, userId);
 
-  if (!row) {
-    return { success: false, balance: 0, error: "No credits record found" };
-  }
+    if (!row) {
+      return { success: false, balance: 0, error: "No credits record found" };
+    }
 
-  if (row.balance < amount) {
-    return {
-      success: false,
-      balance: row.balance,
-      error: "Insufficient credits",
-    };
-  }
+    await rolloverMonthlyCredits(tx, userId, row);
 
-  await db
+    const available = row.balance + row.monthlyBalance;
+    if (available < amount) {
+      return {
+        success: false,
+        balance: available,
+        error: "Insufficient credits",
+      };
+    }
+
+    // Monthly credits expire at the end of the month, so they are spent first.
+    const fromMonthly = Math.min(row.monthlyBalance, amount);
+    const period = getCurrentMonthlyPeriod();
+    await tx
+      .update(credits)
+      .set({
+        balance: sql`${credits.balance} - ${amount - fromMonthly}`,
+        monthlyBalance: sql`${credits.monthlyBalance} - ${fromMonthly}`,
+        updatedAt: new Date(),
+      })
+      .where(eq(credits.userId, userId));
+
+    const [txn] = await tx.insert(creditTransactions).values({
+      userId,
+      amount: -amount,
+      monthlyAmount: fromMonthly,
+      monthlyPeriod: fromMonthly > 0 ? period : null,
+      type: "generation",
+      description,
+    }).returning({ id: creditTransactions.id });
+
+    return { success: true, balance: available - amount, transactionId: txn.id };
+  });
+}
+
+/**
+ * Monthly credits that refunding `amount` for a generation should give back to
+ * the monthly pool: only what the generation took from it, and only while its
+ * monthly period is still current (earlier grants have already expired).
+ */
+function monthlyRefundAmount(
+  txn: { monthlyAmount: number; monthlyPeriod: string | null },
+  amount: number
+): number {
+  if (txn.monthlyPeriod !== getCurrentMonthlyPeriod()) return 0;
+  return Math.min(txn.monthlyAmount, amount);
+}
+
+async function applyRefund(
+  tx: DbTransaction,
+  userId: string,
+  amount: number,
+  toMonthly: number,
+  description: string
+): Promise<void> {
+  await tx
     .update(credits)
     .set({
-      balance: sql`${credits.balance} - ${amount}`,
+      balance: sql`${credits.balance} + ${amount - toMonthly}`,
+      monthlyBalance: sql`${credits.monthlyBalance} + ${toMonthly}`,
       updatedAt: new Date(),
     })
     .where(eq(credits.userId, userId));
 
-  const [txn] = await db.insert(creditTransactions).values({
+  await tx.insert(creditTransactions).values({
     userId,
-    amount: -amount,
-    type: "generation",
+    amount,
+    monthlyAmount: toMonthly,
+    monthlyPeriod: toMonthly > 0 ? getCurrentMonthlyPeriod() : null,
+    type: "refund",
     description,
-  }).returning({ id: creditTransactions.id });
-
-  return { success: true, balance: row.balance - amount, transactionId: txn.id };
+  });
 }
 
+/**
+ * Pass `generationId` (the transaction id returned by `deductCredits`) whenever
+ * the refunded deduction is known: the credits then go back to the pool they
+ * were taken from instead of becoming permanent credits.
+ */
 export async function refundCredits(
   userId: string,
   amount: number,
-  description: string
+  description: string,
+  generationId?: string
 ): Promise<void> {
-  await db
-    .update(credits)
-    .set({
-      balance: sql`${credits.balance} + ${amount}`,
-      updatedAt: new Date(),
-    })
-    .where(eq(credits.userId, userId));
-
-  await db.insert(creditTransactions).values({
-    userId,
-    amount,
-    type: "refund",
-    description,
+  await db.transaction(async (tx) => {
+    let toMonthly = 0;
+    if (generationId) {
+      const [txn] = await tx
+        .select()
+        .from(creditTransactions)
+        .where(
+          and(
+            eq(creditTransactions.id, generationId),
+            eq(creditTransactions.userId, userId)
+          )
+        );
+      if (txn) toMonthly = monthlyRefundAmount(txn, amount);
+    }
+    await applyRefund(tx, userId, amount, toMonthly, description);
   });
 }
 
@@ -243,7 +411,12 @@ export async function refundLastGeneration(
   }
 
   const refundAmount = Math.abs(lastGen.amount);
-  await refundCredits(userId, refundAmount, `Refund for ${lastGen.id}`);
+  await refundCredits(
+    userId,
+    refundAmount,
+    `Refund for ${lastGen.id}`,
+    lastGen.id
+  );
   return { refunded: true };
 }
 
@@ -276,6 +449,11 @@ export async function refundGeneration(
   }
 
   const refundAmount = Math.abs(txn.amount);
-  await refundCredits(userId, refundAmount, `Refund for ${transactionId}`);
+  await refundCredits(
+    userId,
+    refundAmount,
+    `Refund for ${transactionId}`,
+    transactionId
+  );
   return { refunded: true };
 }
