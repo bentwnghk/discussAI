@@ -12,8 +12,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { SettingsDialog } from "@/components/settings-dialog";
-import { Settings, LogOut, Users, User, History, LogIn, Coins, ShieldCheck } from "lucide-react";
+import { Settings, LogOut, Users, User, History, LogIn, Coins, ShieldCheck, Sparkles } from "lucide-react";
 import { useCredits } from "@/hooks/use-credits";
 
 export function Header() {
@@ -74,8 +75,14 @@ export function Header() {
                 </Avatar>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[16rem]">
-                <div className="px-2 py-1.5 text-sm font-medium">
-                  {session.user.name}
+                <div className="flex items-center gap-2 px-2 py-1.5 text-sm font-medium">
+                  <span className="truncate">{session.user.name}</span>
+                  {session.user.isSpecialAccess && (
+                    <Badge variant="secondary" className="shrink-0 gap-1">
+                      <Sparkles data-icon="inline-start" />
+                      Privileged
+                    </Badge>
+                  )}
                 </div>
                 <div className="px-2 py-1.5 text-xs text-muted-foreground">
                   {session.user.email}

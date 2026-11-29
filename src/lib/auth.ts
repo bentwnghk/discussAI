@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { users, accounts, verificationTokens, signInLogs } from "@/lib/db/schema";
 import { ensureCreditsRecord, syncMonthlyCredits } from "@/lib/db/credits";
 import { isAdminEmail } from "@/lib/admin";
+import { isSpecialAccessEmail } from "@/lib/special-access";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: DrizzleAdapter(db, {
@@ -39,6 +40,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id;
         token.isAdmin = isAdminEmail(user.email);
+        token.isSpecialAccess = isSpecialAccessEmail(user.email);
       }
       return token;
     },
@@ -49,6 +51,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user) {
         (session.user as typeof session.user & { isAdmin?: boolean }).isAdmin =
           (token.isAdmin as boolean) ?? false;
+        (session.user as typeof session.user & { isSpecialAccess?: boolean }).isSpecialAccess =
+          (token.isSpecialAccess as boolean) ?? false;
       }
       return session;
     },
