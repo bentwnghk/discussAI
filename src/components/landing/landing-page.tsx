@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, type ComponentType } from "react";
-import Link from "next/link";
+import { signIn } from "next-auth/react";
 import { motion, MotionConfig } from "motion/react";
 import {
   ArrowRight,
@@ -165,15 +165,14 @@ function Hero({
         </motion.div>
 
         <motion.div variants={heroItemVariants} className="mt-10">
-          <Link href="/login">
-            <Button
-              size="lg"
-              className="h-12 px-8 text-base bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0 shadow-lg shadow-emerald-500/25 cursor-pointer"
-            >
-              <Rocket className="mr-2 h-5 w-5" />
-              Get Started Free
-            </Button>
-          </Link>
+          <Button
+            onClick={() => signIn("google", { callbackUrl: "/discuss" })}
+            size="lg"
+            className="h-12 px-8 text-base bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0 shadow-lg shadow-emerald-500/25 cursor-pointer"
+          >
+            <Rocket className="mr-2 h-5 w-5" />
+            Get Started Free
+          </Button>
         </motion.div>
 
         <motion.div
@@ -601,16 +600,15 @@ function FinalCta() {
             with you — for both parts of HKDSE Paper 4.
           </motion.p>
           <motion.div variants={heroItemVariants}>
-            <Link href="/login">
-              <Button
-                size="lg"
-                className="h-12 px-8 text-base bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0 shadow-lg shadow-emerald-500/25 cursor-pointer"
-              >
-                <GoogleIcon />
-                Sign in with Google
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
+            <Button
+              onClick={() => signIn("google", { callbackUrl: "/discuss" })}
+              size="lg"
+              className="h-12 px-8 text-base bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white border-0 shadow-lg shadow-emerald-500/25 cursor-pointer"
+            >
+              <GoogleIcon />
+              Sign in with Google
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
           </motion.div>
         </AnimatedSection>
       </div>

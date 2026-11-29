@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useSession, signOut } from "next-auth/react";
+import { useSession, signOut, signIn } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -144,12 +144,10 @@ export function Header() {
             />
           </div>
         ) : (
-          <Link href="/login">
-            <Button size="sm">
-              <LogIn className="mr-2 h-4 w-4" />
-              Sign in
-            </Button>
-          </Link>
+          <Button size="sm" onClick={() => signIn("google", { callbackUrl: "/discuss" })}>
+            <LogIn className="mr-2 h-4 w-4" />
+            Sign in
+          </Button>
         )}
       </div>
     </header>
