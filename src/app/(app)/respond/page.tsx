@@ -593,7 +593,7 @@ export default function RespondPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <User className="size-6" /> Individual Response Question
+              <User className="size-6" /> Individual Response
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -615,7 +615,7 @@ export default function RespondPage() {
             </div>
 
             <div>
-              <Label className="mb-2 block">Input Method</Label>
+              <Label className="mb-2 block">Question</Label>
               <RadioGroup
                 value={inputMethod}
                 onValueChange={(v) => setInputMethod(v as InputMethod)}
