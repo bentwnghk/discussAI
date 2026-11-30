@@ -7,6 +7,19 @@ const WELCOME_CREDITS = parseInt(process.env.WELCOME_CREDITS || "20", 10);
 const GENERATION_COST = parseInt(process.env.GENERATION_COST || "10", 10);
 const RESPONSE_COST = parseInt(process.env.RESPONSE_COST || "2", 10);
 
+const TTS_PLAYBACK_COST = Number(process.env.TTS_PLAYBACK_COST ?? "0.2");
+
+/** Credits are stored with one decimal place; round away float noise. */
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+export function getTtsPlaybackCost() {
+  return Number.isFinite(TTS_PLAYBACK_COST) && TTS_PLAYBACK_COST >= 0
+    ? round1(TTS_PLAYBACK_COST)
+    : 0.2;
+}
+
 export function getGenerationCost() {
   return GENERATION_COST;
 }
@@ -164,7 +177,7 @@ export async function getCreditSummary(userId: string): Promise<CreditSummary> {
 
     await rolloverMonthlyCredits(tx, userId, row);
     return {
-      balance: row.balance + row.monthlyBalance,
+      balance: round1(row.balance + row.monthlyBalance),
       monthlyBalance: row.monthlyBalance,
     };
   });
@@ -173,7 +186,8 @@ export async function getCreditSummary(userId: string): Promise<CreditSummary> {
 export async function deductCredits(
   userId: string,
   amount: number,
-  description: string
+  description: string,
+  type: "generation" | "tts_playback" = "generation"
 ): Promise<{ success: boolean; balance: number; transactionId?: string; error?: string }> {
   return db.transaction(async (tx) => {
     const row = await lockCreditsRow(tx, userId);
@@ -184,7 +198,7 @@ export async function deductCredits(
 
     await rolloverMonthlyCredits(tx, userId, row);
 
-    const available = row.balance + row.monthlyBalance;
+    const available = round1(row.balance + row.monthlyBalance);
     if (available < amount) {
       return {
         success: false,
@@ -195,11 +209,12 @@ export async function deductCredits(
 
     // Monthly credits expire at the end of the month, so they are spent first.
     const fromMonthly = Math.min(row.monthlyBalance, amount);
+    const fromBalance = round1(amount - fromMonthly);
     const period = getCurrentMonthlyPeriod();
     await tx
       .update(credits)
       .set({
-        balance: sql`${credits.balance} - ${amount - fromMonthly}`,
+        balance: sql`${credits.balance} - ${fromBalance}`,
         monthlyBalance: sql`${credits.monthlyBalance} - ${fromMonthly}`,
         updatedAt: new Date(),
       })
@@ -210,11 +225,11 @@ export async function deductCredits(
       amount: -amount,
       monthlyAmount: fromMonthly,
       monthlyPeriod: fromMonthly > 0 ? period : null,
-      type: "generation",
+      type,
       description,
     }).returning({ id: creditTransactions.id });
 
-    return { success: true, balance: available - amount, transactionId: txn.id };
+    return { success: true, balance: round1(available - amount), transactionId: txn.id };
   });
 }
 
@@ -241,7 +256,7 @@ async function applyRefund(
   await tx
     .update(credits)
     .set({
-      balance: sql`${credits.balance} + ${amount - toMonthly}`,
+      balance: sql`${credits.balance} + ${round1(amount - toMonthly)}`,
       monthlyBalance: sql`${credits.monthlyBalance} + ${toMonthly}`,
       updatedAt: new Date(),
     })
@@ -391,7 +406,7 @@ export async function getUserUsageHistory(userId: string) {
     .where(
       and(
         eq(creditTransactions.userId, userId),
-        inArray(creditTransactions.type, ["generation", "refund"])
+        inArray(creditTransactions.type, ["generation", "tts_playback", "refund"])
       )
     )
     .orderBy(sql`${creditTransactions.createdAt} DESC`);

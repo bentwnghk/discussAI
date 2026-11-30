@@ -50,6 +50,10 @@ export function getVoiceForSpeaker(speaker: Speaker): string {
   return voices[index] ?? voices[0];
 }
 
+export function getPlaybackVoice(): string {
+  return process.env.TTS_PLAYBACK_VOICE?.trim() || getAvailableVoices()[0];
+}
+
 function pcmToMp3(pcm: Buffer, sampleRate: number): Buffer {
   const encoder = new Mp3Encoder(1, sampleRate, 128);
   const blockSizeSamples = 1152;

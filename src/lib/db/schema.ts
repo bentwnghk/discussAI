@@ -9,6 +9,7 @@ import {
   jsonb,
   primaryKey,
   boolean,
+  numeric,
 } from "drizzle-orm/pg-core";
 
 export const users = pgTable("user", {
@@ -85,10 +86,10 @@ export const credits = pgTable("credits", {
   userId: uuid("userId")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
-  balance: integer("balance").notNull().default(0),
+  balance: numeric("balance", { precision: 12, scale: 1, mode: "number" }).notNull().default(0),
   // Monthly grant for special-access users (SPECIAL_ACCESS_EMAILS). Spent before
   // `balance`; whatever is left when "monthlyPeriod" (YYYY-MM) changes is discarded.
-  monthlyBalance: integer("monthlyBalance").notNull().default(0),
+  monthlyBalance: numeric("monthlyBalance", { precision: 12, scale: 1, mode: "number" }).notNull().default(0),
   monthlyPeriod: varchar("monthlyPeriod", { length: 7 }),
   updatedAt: timestamp("updatedAt", { mode: "date" }).defaultNow().notNull(),
 });
@@ -98,11 +99,11 @@ export const creditTransactions = pgTable("credit_transactions", {
   userId: uuid("userId")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  amount: integer("amount").notNull(),
+  amount: numeric("amount", { precision: 12, scale: 1, mode: "number" }).notNull(),
   // Part of `amount` that came from / went back to the monthly grant (always >= 0),
   // so refunds return credits to the pool they were taken from. "monthlyPeriod"
   // is that pool's month (YYYY-MM); NULL when no monthly credits were involved.
-  monthlyAmount: integer("monthlyAmount").notNull().default(0),
+  monthlyAmount: numeric("monthlyAmount", { precision: 12, scale: 1, mode: "number" }).notNull().default(0),
   monthlyPeriod: varchar("monthlyPeriod", { length: 7 }),
   type: varchar("type", { length: 30 }).notNull(),
   description: text("description"),

@@ -74,8 +74,8 @@ CREATE TABLE IF NOT EXISTS "discussion_sessions" (
 -- Credits
 CREATE TABLE IF NOT EXISTS "credits" (
   "userId" UUID PRIMARY KEY REFERENCES "user"("id") ON DELETE CASCADE,
-  "balance" INTEGER NOT NULL DEFAULT 0,
-  "monthlyBalance" INTEGER NOT NULL DEFAULT 0,
+  "balance" NUMERIC(12,1) NOT NULL DEFAULT 0,
+  "monthlyBalance" NUMERIC(12,1) NOT NULL DEFAULT 0,
   "monthlyPeriod" VARCHAR(7),
   "updatedAt" TIMESTAMP NOT NULL DEFAULT NOW()
 );
@@ -84,8 +84,8 @@ CREATE TABLE IF NOT EXISTS "credits" (
 CREATE TABLE IF NOT EXISTS "credit_transactions" (
   "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   "userId" UUID NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,
-  "amount" INTEGER NOT NULL,
-  "monthlyAmount" INTEGER NOT NULL DEFAULT 0,
+  "amount" NUMERIC(12,1) NOT NULL,
+  "monthlyAmount" NUMERIC(12,1) NOT NULL DEFAULT 0,
   "monthlyPeriod" VARCHAR(7),
   "type" VARCHAR(30) NOT NULL,
   "description" TEXT,

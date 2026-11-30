@@ -1,12 +1,17 @@
 "use client";
 
-import { Lightbulb, MessageCircle, Quote } from "lucide-react";
+import { useCallback, useEffect, useRef } from "react";
+import { Lightbulb, MessageCircle, Quote, Volume2 } from "lucide-react";
+
+import { toast } from "sonner";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { normalizeLearningNotes } from "@/lib/ai/notes-formatter";
 import { parseNotesStructure } from "@/lib/ai/notes-structure";
 import type { NoteGroup, NoteItem } from "@/lib/ai/notes-structure";
+import { useCredits } from "@/hooks/use-credits";
+import { htmlToPlainText, speakEnglish } from "@/lib/speak";
 import { cn } from "@/lib/utils";
 import type { LearningNotes as LearningNotesType } from "@/types";
 
@@ -40,6 +45,22 @@ const VARIANT_STYLES: Record<
   },
 };
 
+function usePlayText() {
+  const { refreshBalance } = useCredits();
+  return useCallback(
+    async (text: string) => {
+      try {
+        await speakEnglish(text);
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Audio playback failed.");
+      } finally {
+        void refreshBalance();
+      }
+    },
+    [refreshBalance]
+  );
+}
+
 function Html({ html, className }: { html: string; className?: string }) {
   return (
     <span className={className} dangerouslySetInnerHTML={{ __html: html }} />
@@ -48,6 +69,7 @@ function Html({ html, className }: { html: string; className?: string }) {
 
 function NoteItemView({ item, variant }: { item: NoteItem; variant: Variant }) {
   const s = VARIANT_STYLES[variant];
+  const play = usePlayText();
   const indent = item.level > 0 ? { marginLeft: `${item.level * 1.25}rem` } : undefined;
 
   if (item.kind === "example") {
@@ -60,7 +82,16 @@ function NoteItemView({ item, variant }: { item: NoteItem; variant: Variant }) {
         )}
       >
         <Quote className={cn("mt-0.5 h-4 w-4 shrink-0", s.quote)} aria-hidden />
-        <Html html={item.html} className="[&_em]:not-italic" />
+        <Html html={item.html} className="flex-1 [&_em]:not-italic" />
+        <button
+          type="button"
+          onClick={() => void play(htmlToPlainText(item.html))}
+          className="mt-0.5 shrink-0 rounded-full p-1 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
+          aria-label="Play example audio"
+          title="Play audio"
+        >
+          <Volume2 className="h-4 w-4" aria-hidden />
+        </button>
       </div>
     );
   }
@@ -155,6 +186,64 @@ function NotesBody({ html, variant }: { html: string; variant: Variant }) {
   );
 }
 
+const SPEAKER_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>';
+
+const SPEAK_COLUMNS = ["english", "usage example"];
+
+function LanguageTable({ html }: { html: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const play = usePlayText();
+
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    root.querySelectorAll("table").forEach((table) => {
+      const rows = Array.from(table.querySelectorAll("tr"));
+      const headers = Array.from(rows[0]?.children ?? []).map((c) =>
+        (c.textContent ?? "").trim().toLowerCase()
+      );
+      const cols = headers
+        .map((h, i) => (SPEAK_COLUMNS.includes(h) ? i : -1))
+        .filter((i) => i >= 0);
+      rows.slice(1).forEach((row) => {
+        cols.forEach((i) => {
+          const cell = row.children[i];
+          if (!cell || cell.querySelector("button[data-speak]")) return;
+          if (!(cell.textContent ?? "").trim()) return;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dataset.speak = "true";
+          btn.setAttribute("aria-label", "Play audio");
+          btn.title = "Play audio";
+          btn.className =
+            "ml-1.5 inline-flex align-middle rounded-full p-1 text-purple-600 transition-colors hover:bg-purple-100 dark:text-purple-300 dark:hover:bg-purple-500/20";
+          btn.innerHTML = SPEAKER_ICON;
+          cell.appendChild(btn);
+        });
+      });
+    });
+  }, [html]);
+
+  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const btn = (e.target as HTMLElement).closest("button[data-speak]");
+    const cell = btn?.closest("td");
+    if (!btn || !cell) return;
+    const clone = cell.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll("button").forEach((b) => b.remove());
+    void play(htmlToPlainText(clone.innerHTML));
+  };
+
+  return (
+    <div
+      ref={ref}
+      onClick={handleClick}
+      className="prose prose-sm max-w-none dark:prose-invert [&_table]:w-full [&_table]:border-collapse [&_th]:bg-indigo-600 [&_th]:text-white [&_th]:px-3 [&_th]:py-2 [&_td]:border [&_td]:border-gray-200 [&_td]:px-3 [&_td]:py-2 [&_tr:nth-child(even)]:bg-gray-50"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
+
 export function LearningNotes({ notes }: LearningNotesProps) {
   const normalized = normalizeLearningNotes(notes);
 
@@ -184,10 +273,7 @@ export function LearningNotes({ notes }: LearningNotesProps) {
           <CardTitle className="text-purple-600">📖 Language 語言學習</CardTitle>
         </CardHeader>
         <CardContent>
-          <div
-            className="prose prose-sm max-w-none dark:prose-invert [&_table]:w-full [&_table]:border-collapse [&_th]:bg-indigo-600 [&_th]:text-white [&_th]:px-3 [&_th]:py-2 [&_td]:border [&_td]:border-gray-200 [&_td]:px-3 [&_td]:py-2 [&_tr:nth-child(even)]:bg-gray-50"
-            dangerouslySetInnerHTML={{ __html: normalized.language }}
-          />
+          <LanguageTable html={normalized.language} />
         </CardContent>
       </Card>
 
