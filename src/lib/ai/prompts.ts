@@ -15,7 +15,14 @@ CRITICAL FORMATTING RULES for all three learning notes sections (ideas, language
 - The notes are rendered in a web page using innerHTML: plain newlines and blank lines are collapsed into spaces and will NOT create line breaks or paragraphs. You MUST use <br> for line breaks and <br><br> for paragraph/section breaks.
 - Bold text with <strong>...</strong>. Italic text with <em>...</em>.
 - Tables MUST use real HTML markup: <table><tr><th>...</th></tr><tr><td>...</td></tr></table>.
-- Every numbered strategy or bullet point MUST start with its own <br><br> separation so each item appears on its own block in the rendered page.`;
+- Every numbered strategy or bullet point MUST start with its own <br><br> separation so each item appears on its own block in the rendered page.
+
+LAYOUT FOR "ideas" AND "communication_strategies" (rendered as visual cards for weaker students, so follow this exactly):
+- Start every topic/strategy with ONE title line: <strong>Title in English (中文標題)</strong><br>, never put body text on the same line as the title.
+- Under each title, write 2-4 SHORT lines (one idea per line, max ~15 words, simple wording), each starting with "• " and ending with <br>.
+- Put every example phrase on its own line wrapped entirely in <em>...</em> (the whole line, nothing else), followed by <br>.
+- Put a one-sentence Traditional Chinese explanation on its own line (no bullet, no <em>), followed by <br>.
+- Separate topics/strategies with <br><br>. Do not use nested sub-bullets deeper than one level.`;
 
 export const SYSTEM_PROMPT_RESPONSE = `You are an English language tutor helping Hong Kong secondary students improve their individual speaking and presentation skills for oral exams.
 

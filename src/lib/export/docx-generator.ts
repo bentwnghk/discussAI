@@ -19,6 +19,7 @@ import * as cheerio from "cheerio";
 import type { Element as DomElement, Text as DomText } from "domhandler";
 import type { DialogueItem, LearningNotes, Speaker } from "@/types";
 import { normalizeLearningNotes } from "@/lib/ai/notes-formatter";
+import { parseNotesStructure } from "@/lib/ai/notes-structure";
 import QRCode from "qrcode";
 
 const SPEAKER_BG_COLORS: Record<Speaker, string> = {
@@ -637,6 +638,139 @@ function buildSectionContent(html: string): (Paragraph | Table)[] {
   return result;
 }
 
+function htmlToRuns(
+  html: string,
+  opts: { size?: number; color?: string; italics?: boolean; bold?: boolean } = {}
+): TextRun[] {
+  const size = opts.size ?? 22;
+  const $ = cheerio.load(`<div id="r">${html}</div>`);
+  const runs: TextRun[] = [];
+  const walk = (node: DomElement | DomText, bold: boolean, italics: boolean) => {
+    if (node.type === "text") {
+      const text = ((node as DomText).data ?? "").replace(/\u00a0/g, " ");
+      if (text) {
+        runs.push(
+          new TextRun({ text, size, color: opts.color, bold: bold || opts.bold, italics: italics || opts.italics })
+        );
+      }
+      return;
+    }
+    if (node.type !== "tag") return;
+    const tag = (node as DomElement).tagName?.toLowerCase();
+    const b = bold || tag === "strong" || tag === "b";
+    const i = italics || tag === "em" || tag === "i";
+    for (const child of (node as DomElement).children ?? []) {
+      walk(child as DomElement | DomText, b, i);
+    }
+  };
+  for (const child of $("#r").contents().toArray()) {
+    walk(child as DomElement | DomText, false, false);
+  }
+  return runs;
+}
+
+const NO_BORDER = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+
+interface NotesTheme {
+  accent: string;
+  bg: string;
+  exampleBg: string;
+}
+
+const IDEAS_THEME: NotesTheme = { accent: "4F46E5", bg: "EEF2FF", exampleBg: "FFFFFF" };
+const STRATEGIES_THEME: NotesTheme = { accent: "DB2777", bg: "FDF2F8", exampleBg: "FFFFFF" };
+
+function buildVisualNotes(html: string, theme: NotesTheme): (Paragraph | Table)[] {
+  const groups = parseNotesStructure(html);
+  if (!groups) return buildSectionContent(html);
+
+  const out: (Paragraph | Table)[] = [];
+  groups.forEach((group, gi) => {
+    const cellChildren: Paragraph[] = [];
+
+    if (group.title) {
+      cellChildren.push(
+        new Paragraph({
+          children: [
+            new TextRun({ text: `${gi + 1}  `, bold: true, size: 28, color: theme.accent }),
+            ...htmlToRuns(group.title, { size: 26, bold: true }),
+          ],
+          keepNext: true,
+          spacing: { after: 100 },
+        })
+      );
+    }
+
+    for (const item of group.items) {
+      const left = item.level * 360;
+      if (item.kind === "example") {
+        cellChildren.push(
+          new Paragraph({
+            children: [new TextRun({ text: "“ ", size: 22, bold: true, color: theme.accent }), ...htmlToRuns(item.html, { size: 22, italics: false, bold: true })],
+            indent: { left: left + 240 },
+            shading: { type: ShadingType.CLEAR, fill: theme.exampleBg },
+            border: { left: { style: BorderStyle.SINGLE, size: 18, color: theme.accent, space: 6 } },
+            spacing: { before: 40, after: 80 },
+          })
+        );
+      } else if (item.kind === "zh") {
+        cellChildren.push(
+          new Paragraph({
+            children: htmlToRuns(item.html, { size: 21, color: "475569" }),
+            indent: { left: left + 240 },
+            spacing: { after: 100 },
+          })
+        );
+      } else if (item.kind === "bullet") {
+        cellChildren.push(
+          new Paragraph({
+            children: htmlToRuns(item.html, { size: 22 }),
+            bullet: { level: Math.min(item.level, 8) },
+            spacing: { after: 80 },
+          })
+        );
+      } else {
+        cellChildren.push(
+          new Paragraph({
+            children: htmlToRuns(item.html, { size: 22 }),
+            indent: left ? { left } : undefined,
+            spacing: { after: 100 },
+          })
+        );
+      }
+    }
+
+    if (cellChildren.length === 0) return;
+
+    out.push(
+      new Table({
+        rows: [
+          new TableRow({
+            cantSplit: false,
+            children: [
+              new TableCell({
+                children: cellChildren,
+                shading: { type: ShadingType.CLEAR, fill: theme.bg },
+                borders: {
+                  left: { style: BorderStyle.SINGLE, size: 36, color: theme.accent },
+                  top: NO_BORDER,
+                  bottom: NO_BORDER,
+                  right: NO_BORDER,
+                },
+                margins: { top: 140, bottom: 100, left: 200, right: 200 },
+              }),
+            ],
+          }),
+        ],
+        width: { size: 100, type: WidthType.PERCENTAGE },
+      })
+    );
+    out.push(new Paragraph({ text: "", spacing: { after: 120 } }));
+  });
+
+  return out;
+}
+
 export async function generateDocx(
   items: DialogueItem[],
   notes: LearningNotes,
@@ -791,7 +925,7 @@ export async function generateDocx(
             text: sessionType === "response" ? "💡 Ideas 內容要點" : "💡 Ideas 內容要點",
             heading: HeadingLevel.HEADING_2,
           }),
-          ...buildSectionContent(normalizedNotes.ideas),
+          ...buildVisualNotes(normalizedNotes.ideas, IDEAS_THEME),
           new Paragraph({ text: "" }),
           new Paragraph({
             text: "📖 Language 語言學習",
@@ -803,7 +937,7 @@ export async function generateDocx(
             text: sessionType === "response" ? "💬 Communication Strategies 溝通策略" : "💬 Communication Strategies 溝通策略",
             heading: HeadingLevel.HEADING_2,
           }),
-          ...buildSectionContent(normalizedNotes.communication_strategies),
+          ...buildVisualNotes(normalizedNotes.communication_strategies, STRATEGIES_THEME),
         ],
       },
     ],
