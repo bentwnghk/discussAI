@@ -35,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatCredits } from "@/lib/utils";
 import type { SessionSummary } from "@/types";
 
 type FilterType = "all" | "discussion" | "response";
@@ -282,11 +283,14 @@ export function HistoryList({
                         {!item.usedOwnApiKey && (
                           <Badge variant="outline" className="gap-1">
                             <Coins className="h-3 w-3" />
-                            {(item.creditsUsed ??
-                              (item.sessionType === "response"
-                                ? responseCost
-                                : generationCost)) +
-                              (item.adjustmentsCreditsUsed ?? 0)}
+                            {formatCredits(
+                              (item.creditsUsed ??
+                                (item.sessionType === "response"
+                                  ? responseCost
+                                  : generationCost)) +
+                                (item.adjustmentsCreditsUsed ?? 0) +
+                                (item.playbackCreditsUsed ?? 0)
+                            )}
                           </Badge>
                         )}
                         {item.usedOwnApiKey && (

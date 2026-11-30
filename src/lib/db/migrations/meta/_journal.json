@@ -57,6 +57,13 @@
       "when": 1796044459664,
       "tag": "0007_melodic_wolf_cub",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796045888932,
+      "tag": "0008_lethal_tinkerer",
+      "breakpoints": true
     }
   ]
 }

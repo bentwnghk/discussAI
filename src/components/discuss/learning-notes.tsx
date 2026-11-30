@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef } from "react";
 import { Lightbulb, MessageCircle, Quote, Volume2 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -17,6 +17,11 @@ import type { LearningNotes as LearningNotesType } from "@/types";
 
 interface LearningNotesProps {
   notes: LearningNotesType;
+  /** Saved session the listen-aloud charges are attributed to. */
+  sessionId?: string | null;
+  /** Public /listen access code: playback is charged to the session owner. */
+  accessCode?: string | null;
+  onPlaybackCharged?: (playbackCreditsUsed: number) => void;
 }
 
 type Variant = "ideas" | "strategies";
@@ -45,19 +50,27 @@ const VARIANT_STYLES: Record<
   },
 };
 
+const SessionContext = createContext<{
+  sessionId: string | null;
+  accessCode?: string | null;
+  onPlaybackCharged?: (playbackCreditsUsed: number) => void;
+}>({ sessionId: null });
+
 function usePlayText() {
   const { refreshBalance } = useCredits();
+  const { sessionId, accessCode, onPlaybackCharged } = useContext(SessionContext);
   return useCallback(
     async (text: string) => {
       try {
-        await speakEnglish(text);
+        const { playbackCreditsUsed } = await speakEnglish(text, sessionId, accessCode);
+        if (playbackCreditsUsed !== null) onPlaybackCharged?.(playbackCreditsUsed);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Audio playback failed.");
       } finally {
         void refreshBalance();
       }
     },
-    [refreshBalance]
+    [refreshBalance, sessionId, accessCode, onPlaybackCharged]
   );
 }
 
@@ -189,7 +202,11 @@ function NotesBody({ html, variant }: { html: string; variant: Variant }) {
 const SPEAKER_ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>';
 
-const SPEAK_COLUMNS = ["english", "usage example"];
+// Headers may carry extra text (e.g. "English 英文", "Usage Example 例句").
+function isSpeakColumn(header: string): boolean {
+  if (/[\u4e00-\u9fff]/.test(header.replace(/英文|例句|用法例句|用法/g, ""))) return false;
+  return /\benglish\b|\busage\b|\bexample\b|英文|例句/i.test(header);
+}
 
 function LanguageTable({ html }: { html: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -201,11 +218,13 @@ function LanguageTable({ html }: { html: string }) {
     root.querySelectorAll("table").forEach((table) => {
       const rows = Array.from(table.querySelectorAll("tr"));
       const headers = Array.from(rows[0]?.children ?? []).map((c) =>
-        (c.textContent ?? "").trim().toLowerCase()
+        (c.textContent ?? "").trim()
       );
-      const cols = headers
-        .map((h, i) => (SPEAK_COLUMNS.includes(h) ? i : -1))
+      let cols = headers
+        .map((h, i) => (isSpeakColumn(h) ? i : -1))
         .filter((i) => i >= 0);
+      // Fallback to the prompted layout: English | 中文 | Usage Example.
+      if (cols.length === 0 && headers.length >= 3) cols = [0, 2];
       rows.slice(1).forEach((row) => {
         cols.forEach((i) => {
           const cell = row.children[i];
@@ -244,10 +263,16 @@ function LanguageTable({ html }: { html: string }) {
   );
 }
 
-export function LearningNotes({ notes }: LearningNotesProps) {
+export function LearningNotes({
+  notes,
+  sessionId = null,
+  accessCode = null,
+  onPlaybackCharged,
+}: LearningNotesProps) {
   const normalized = normalizeLearningNotes(notes);
 
   return (
+    <SessionContext.Provider value={{ sessionId, accessCode, onPlaybackCharged }}>
     <div className="space-y-4">
       <Card className="bg-gradient-to-br from-indigo-500/10 to-purple-500/10">
         <CardHeader>
@@ -292,5 +317,6 @@ export function LearningNotes({ notes }: LearningNotesProps) {
         </CardContent>
       </Card>
     </div>
+    </SessionContext.Provider>
   );
 }

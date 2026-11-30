@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { Settings, LogOut, Users, User, History, LogIn, Coins, ShieldCheck, Sparkles } from "lucide-react";
 import { useCredits } from "@/hooks/use-credits";
+import { formatCredits } from "@/lib/utils";
 
 export function Header() {
   const { data: session } = useSession();
@@ -56,7 +57,7 @@ export function Header() {
               <Link href="/credits">
                 <Button variant="ghost" size="sm" className="font-heading">
                   <Coins className="mr-2 h-4 w-4" />
-                  {balance !== null ? `${balance} Credits` : "Credits"}
+                  {balance !== null ? `${formatCredits(balance)} Credits` : "Credits"}
                 </Button>
               </Link>
             </nav>
@@ -109,7 +110,7 @@ export function Header() {
                 <DropdownMenuItem className="md:hidden font-heading">
                   <Link href="/credits" className="flex items-center w-full">
                     <Coins className="mr-2 h-4 w-4" />
-                    {balance !== null ? `${balance} Credits` : "Credits"}
+                    {balance !== null ? `${formatCredits(balance)} Credits` : "Credits"}
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator className="md:hidden" />

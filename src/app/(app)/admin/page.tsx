@@ -30,6 +30,7 @@ import {
   LogIn,
 } from "lucide-react";
 import { Pagination } from "@/components/admin-pagination";
+import { formatCredits } from "@/lib/utils";
 
 interface DiscussionRow {
   id: string;
@@ -43,6 +44,7 @@ interface DiscussionRow {
   ttsCostHKD: number;
   creditsUsed: number | null;
   adjustmentsCreditsUsed: number;
+  playbackCreditsUsed: number;
   lastAdjustedAt: string | null;
 }
 
@@ -344,7 +346,8 @@ export default function AdminDashboardPage() {
     (d: DiscussionRow) =>
       (d.creditsUsed ??
         (d.sessionType === "response" ? responseCost : generationCost)) +
-      (d.adjustmentsCreditsUsed ?? 0),
+      (d.adjustmentsCreditsUsed ?? 0) +
+      (d.playbackCreditsUsed ?? 0),
     [responseCost, generationCost]
   );
 
@@ -576,7 +579,7 @@ export default function AdminDashboardPage() {
                               ) : (
                                 <Badge variant="outline" className="gap-1">
                                   <Coins className="h-3 w-3" />
-                                  {getCreditsUsed(d)} credits
+                                  {formatCredits(getCreditsUsed(d))} credits
                                 </Badge>
                               )}
                             </div>
@@ -591,7 +594,7 @@ export default function AdminDashboardPage() {
                               const cum = discussionCumulative.get(d.id);
                               if (!cum) return null;
                               const parts: string[] = [];
-                              if (cum.credits > 0) parts.push(`${cum.credits} credits`);
+                              if (cum.credits > 0) parts.push(`${formatCredits(cum.credits)} credits`);
                               if (cum.ttsHKD > 0) parts.push(`HK$${cum.ttsHKD.toFixed(2)}`);
                               return parts.length > 0 ? parts.join(" + ") : "—";
                             })()}
@@ -700,8 +703,8 @@ export default function AdminDashboardPage() {
                             }`}
                           >
                             {row.kind === "monthly" && row.credits > 0
-                              ? `+${row.credits}`
-                              : row.credits}
+                              ? `+${formatCredits(row.credits)}`
+                              : formatCredits(row.credits)}
                           </td>
                           <td className="p-3">
                             <Badge
@@ -840,7 +843,7 @@ export default function AdminDashboardPage() {
                 {" | "}
                 {detailSession.usedOwnApiKey
                   ? `HK$${detailSession.ttsCostHKD.toFixed(2)}`
-                  : `${detailSession.totalCreditsUsed} credits`}
+                  : `${formatCredits(detailSession.totalCreditsUsed)} credits`}
               </p>
               <Separator />
               {detailSession.inputText && (

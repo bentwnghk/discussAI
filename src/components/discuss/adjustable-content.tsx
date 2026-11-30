@@ -43,6 +43,7 @@ interface AdjustableContentProps {
     adjustmentsCreditsUsed: number;
     lastAdjustedAt: string;
   }) => void;
+  onPlaybackCharged?: (playbackCreditsUsed: number) => void;
   /** Hide generation UI (intro copy, cost, generation hints) — e.g. admin viewing saved versions. */
   readOnly?: boolean;
 }
@@ -68,6 +69,7 @@ export function AdjustableContent({
   audioDownloadBase,
   onActiveChange,
   onAdjustedVersionSaved,
+  onPlaybackCharged,
   readOnly = false,
 }: AdjustableContentProps) {
   const { refreshBalance } = useCredits();
@@ -294,7 +296,13 @@ export function AdjustableContent({
 
       {content && <TranscriptDisplay items={content.items} />}
 
-      {content && <LearningNotes notes={content.learningNotes} />}
+      {content && (
+        <LearningNotes
+          notes={content.learningNotes}
+          sessionId={readOnly ? null : sessionId}
+          onPlaybackCharged={onPlaybackCharged}
+        />
+      )}
     </div>
   );
 }

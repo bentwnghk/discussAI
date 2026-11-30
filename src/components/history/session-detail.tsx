@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { AdjustableContent, type ActiveContent } from "@/components/discuss/adjustable-content";
+import { formatCredits } from "@/lib/utils";
 import type { SessionDetail as SessionDetailData } from "@/types";
 import { FileText, ArrowLeft } from "lucide-react";
 
@@ -148,7 +149,7 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
               {" | "}
               {session.usedOwnApiKey
                 ? `HK$${session.ttsCostHKD.toFixed(2)}`
-                : `${session.totalCreditsUsed} credits`}
+                : `${formatCredits(session.totalCreditsUsed)} credits`}
             </p>
           </div>
           <div className="flex gap-2">
@@ -195,13 +196,36 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
           expiryDays={expiryDays}
           audioDownloadBase={audioDownloadBase}
           onActiveChange={setActiveContent}
+          onPlaybackCharged={(playbackCreditsUsed) =>
+            setSession((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    playbackCreditsUsed,
+                    totalCreditsUsed:
+                      Math.round(
+                        (prev.generationCost +
+                          prev.adjustmentsCreditsUsed +
+                          playbackCreditsUsed) *
+                          10
+                      ) / 10,
+                  }
+                : prev
+            )
+          }
           onAdjustedVersionSaved={({ adjustmentsCreditsUsed, lastAdjustedAt }) =>
             setSession((prev) =>
               prev
                 ? {
                     ...prev,
                     adjustmentsCreditsUsed,
-                    totalCreditsUsed: prev.generationCost + adjustmentsCreditsUsed,
+                    totalCreditsUsed:
+                      Math.round(
+                        (prev.generationCost +
+                          adjustmentsCreditsUsed +
+                          prev.playbackCreditsUsed) *
+                          10
+                      ) / 10,
                     lastAdjustedAt,
                   }
                 : prev

@@ -210,7 +210,7 @@ export default function ListenPage() {
             </Card>
 
             <TranscriptDisplay items={transcript} />
-            {learningNotes && <LearningNotes notes={learningNotes} />}
+            {learningNotes && <LearningNotes notes={learningNotes} accessCode={submittedCode} />}
           </>
         )}
       </div>

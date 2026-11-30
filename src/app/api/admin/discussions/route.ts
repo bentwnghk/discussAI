@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
         ttsCostHKD: discussionSessions.ttsCostHKD,
         creditsUsed: discussionSessions.creditsUsed,
         adjustmentsCreditsUsed: discussionSessions.adjustmentsCreditsUsed,
+        playbackCreditsUsed: discussionSessions.playbackCreditsUsed,
         lastAdjustedAt: discussionSessions.lastAdjustedAt,
       })
       .from(discussionSessions)

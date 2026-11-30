@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS "discussion_sessions" (
   "usedOwnApiKey" BOOLEAN NOT NULL DEFAULT false,
   "creditsUsed" INTEGER,
   "adjustmentsCreditsUsed" INTEGER NOT NULL DEFAULT 0,
+  "playbackCreditsUsed" NUMERIC(12,1) NOT NULL DEFAULT 0,
   "lastAdjustedAt" TIMESTAMP,
   "createdAt" TIMESTAMP NOT NULL DEFAULT NOW()
 );

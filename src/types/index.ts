@@ -94,6 +94,8 @@ export interface SessionSummary {
   usedOwnApiKey: boolean;
   creditsUsed: number | null;
   adjustmentsCreditsUsed: number;
+  /** Credits spent on listen-aloud clicks in the study notes. */
+  playbackCreditsUsed: number;
   lastAdjustedAt: string | null;
   createdAt: string;
 }
@@ -113,7 +115,7 @@ export interface SessionDetail extends SessionSummary {
   accessCode: string | null;
   /** Cost of the original generation: the recorded cost, or today's default. */
   generationCost: number;
-  /** generationCost plus every level adjustment. */
+  /** generationCost plus every level adjustment and listen-aloud click. */
   totalCreditsUsed: number;
   audioExpiresAt: string | null;
 }

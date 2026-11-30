@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { formatCredits } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -124,6 +125,7 @@ export default function RespondPage() {
   const [ttsCostHKD, setTtsCostHKD] = useState(0);
   const [usedOwnApiKey, setUsedOwnApiKey] = useState(false);
   const [creditsConsumed, setCreditsConsumed] = useState(0);
+  const [playbackCredits, setPlaybackCredits] = useState(0);
   const [accessCode, setAccessCode] = useState<string | null>(null);
   const [savedSessionId, setSavedSessionId] = useState<string | null>(null);
   const [savedVoice, setSavedVoice] = useState<string | null>(null);
@@ -257,6 +259,7 @@ export default function RespondPage() {
       setExtractedText(data.extractedText);
       setUsedOwnApiKey(data.usedOwnApiKey);
       setCreditsConsumed(data.creditsConsumed);
+      setPlaybackCredits(0);
 
       if (!data.usedOwnApiKey) {
         refreshBalance();
@@ -750,13 +753,14 @@ export default function RespondPage() {
               expiryDays={expiryDays}
               audioDownloadBase={audioDownloadBase}
               onActiveChange={setActiveContent}
+              onPlaybackCharged={setPlaybackCredits}
             />
 
             <div className="flex justify-between items-center">
               <p className="text-sm text-muted-foreground">
                 {usedOwnApiKey
                   ? `Cost: HK$${ttsCostHKD.toFixed(2)} | ${charactersCount} characters`
-                  : `Credits spent: ${creditsConsumed} | ${charactersCount} characters`}
+                  : `Credits spent: ${formatCredits(creditsConsumed + playbackCredits)} | ${charactersCount} characters`}
               </p>
               <Button onClick={handleExportDocx} variant="outline">
                 <FileText className="mr-2 h-4 w-4" />

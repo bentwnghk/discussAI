@@ -1,0 +1,1 @@
+ALTER TABLE "discussion_sessions" ADD COLUMN "playbackCreditsUsed" numeric(12, 1) DEFAULT 0 NOT NULL;

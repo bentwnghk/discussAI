@@ -28,6 +28,7 @@ const summaryColumns = {
   usedOwnApiKey: discussionSessions.usedOwnApiKey,
   creditsUsed: discussionSessions.creditsUsed,
   adjustmentsCreditsUsed: discussionSessions.adjustmentsCreditsUsed,
+  playbackCreditsUsed: discussionSessions.playbackCreditsUsed,
   lastAdjustedAt: discussionSessions.lastAdjustedAt,
   createdAt: discussionSessions.createdAt,
 };
@@ -103,6 +104,7 @@ export async function getSessionDetail(
     usedOwnApiKey: session.usedOwnApiKey,
     creditsUsed: session.creditsUsed,
     adjustmentsCreditsUsed: session.adjustmentsCreditsUsed,
+    playbackCreditsUsed: session.playbackCreditsUsed,
     lastAdjustedAt: session.lastAdjustedAt?.toISOString() ?? null,
     createdAt: session.createdAt.toISOString(),
     inputText: session.inputText,
@@ -113,7 +115,13 @@ export async function getSessionDetail(
     adjustedVersions: session.adjustedVersions as AdjustedVersions | null,
     accessCode: session.accessCode,
     generationCost,
-    totalCreditsUsed: generationCost + session.adjustmentsCreditsUsed,
+    totalCreditsUsed:
+      Math.round(
+        (generationCost +
+          session.adjustmentsCreditsUsed +
+          session.playbackCreditsUsed) *
+          10
+      ) / 10,
     audioExpiresAt: session.audioUrl
       ? new Date(session.createdAt.getTime() + AUDIO_TTL_MS).toISOString()
       : null,

@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/tabs";
 import { Coins, CheckCircle, XCircle, Loader2, Star, ShoppingCart, KeyRound, Zap, Package, Users, User, Activity, CalendarClock } from "lucide-react";
 import { SettingsDialog } from "@/components/settings-dialog";
-import { cn } from "@/lib/utils";
+import { cn, formatCredits } from "@/lib/utils";
 
 interface PlanConfig {
   key: string;
@@ -211,7 +211,7 @@ export default function CreditsPage() {
       >
         <Coins className="h-5 w-5" />
         <span className="text-lg font-semibold">
-          {balance !== null ? balance : "..."} Credits
+          {balance !== null ? formatCredits(balance) : "..."} Credits
         </span>
         <span className="text-muted-foreground">remaining</span>
       </div>
@@ -219,7 +219,7 @@ export default function CreditsPage() {
       {hasMonthlyCredits && (
         <p className="mb-8 flex items-center justify-center gap-2 text-center text-sm text-muted-foreground">
           <CalendarClock className="h-4 w-4 shrink-0" />
-          Includes {monthlyBalance} monthly credits. Unused monthly credits reset on the 1st of each month.
+          Includes {formatCredits(monthlyBalance ?? 0)} monthly credits. Unused monthly credits reset on the 1st of each month.
         </p>
       )}
 
@@ -380,7 +380,7 @@ export default function CreditsPage() {
                                     : "text-green-600 dark:text-green-400"
                                 }`}
                               >
-                                {t.amount > 0 ? `+${t.amount}` : t.amount}
+                                {t.amount > 0 ? `+${formatCredits(t.amount)}` : formatCredits(t.amount)}
                               </td>
                             </tr>
                           );

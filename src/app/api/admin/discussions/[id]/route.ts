@@ -42,7 +42,13 @@ export async function GET(
     return NextResponse.json({
       ...result,
       generationCost: baseGenerationCost,
-      totalCreditsUsed: baseGenerationCost + result.adjustmentsCreditsUsed,
+      totalCreditsUsed:
+        Math.round(
+          (baseGenerationCost +
+            result.adjustmentsCreditsUsed +
+            result.playbackCreditsUsed) *
+            10
+        ) / 10,
       audioExpiresAt,
     });
   } catch (error) {
