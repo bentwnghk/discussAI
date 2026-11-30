@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef } from "react";
+import { createContext, useCallback, useContext, useMemo } from "react";
 import { Lightbulb, MessageCircle, Quote, Volume2 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { parseNotesStructure } from "@/lib/ai/notes-structure";
 import type { NoteGroup, NoteItem } from "@/lib/ai/notes-structure";
 import { useCredits } from "@/hooks/use-credits";
 import { htmlToPlainText, speakEnglish } from "@/lib/speak";
+import { addSpeakButtons } from "@/lib/speakable-table";
 import { cn } from "@/lib/utils";
 import type { LearningNotes as LearningNotesType } from "@/types";
 
@@ -199,54 +200,17 @@ function NotesBody({ html, variant }: { html: string; variant: Variant }) {
   );
 }
 
-const SPEAKER_ICON =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg>';
-
-// Headers may carry extra text (e.g. "English 英文", "Usage Example 例句").
-function isSpeakColumn(header: string): boolean {
-  if (/[\u4e00-\u9fff]/.test(header.replace(/英文|例句|用法例句|用法/g, ""))) return false;
-  return /\benglish\b|\busage\b|\bexample\b|英文|例句/i.test(header);
-}
-
+/**
+ * The play buttons are part of the rendered markup (see `addSpeakButtons`), so
+ * they survive re-renders; clicks are handled here for all of them.
+ */
 function LanguageTable({ html }: { html: string }) {
-  const ref = useRef<HTMLDivElement>(null);
   const play = usePlayText();
-
-  useEffect(() => {
-    const root = ref.current;
-    if (!root) return;
-    root.querySelectorAll("table").forEach((table) => {
-      const rows = Array.from(table.querySelectorAll("tr"));
-      const headers = Array.from(rows[0]?.children ?? []).map((c) =>
-        (c.textContent ?? "").trim()
-      );
-      let cols = headers
-        .map((h, i) => (isSpeakColumn(h) ? i : -1))
-        .filter((i) => i >= 0);
-      // Fallback to the prompted layout: English | 中文 | Usage Example.
-      if (cols.length === 0 && headers.length >= 3) cols = [0, 2];
-      rows.slice(1).forEach((row) => {
-        cols.forEach((i) => {
-          const cell = row.children[i];
-          if (!cell || cell.querySelector("button[data-speak]")) return;
-          if (!(cell.textContent ?? "").trim()) return;
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.dataset.speak = "true";
-          btn.setAttribute("aria-label", "Play audio");
-          btn.title = "Play audio";
-          btn.className =
-            "ml-1.5 inline-flex align-middle rounded-full p-1 text-purple-600 transition-colors hover:bg-purple-100 dark:text-purple-300 dark:hover:bg-purple-500/20";
-          btn.innerHTML = SPEAKER_ICON;
-          cell.appendChild(btn);
-        });
-      });
-    });
-  }, [html]);
+  const markup = useMemo(() => addSpeakButtons(html), [html]);
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    const btn = (e.target as HTMLElement).closest("button[data-speak]");
-    const cell = btn?.closest("td");
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-speak]");
+    const cell = btn?.closest("td, th");
     if (!btn || !cell) return;
     const clone = cell.cloneNode(true) as HTMLElement;
     clone.querySelectorAll("button").forEach((b) => b.remove());
@@ -255,10 +219,9 @@ function LanguageTable({ html }: { html: string }) {
 
   return (
     <div
-      ref={ref}
       onClick={handleClick}
       className="prose prose-sm max-w-none dark:prose-invert [&_table]:w-full [&_table]:border-collapse [&_th]:bg-indigo-600 [&_th]:text-white [&_th]:px-3 [&_th]:py-2 [&_td]:border [&_td]:border-gray-200 [&_td]:px-3 [&_td]:py-2 [&_tr:nth-child(even)]:bg-gray-50"
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: markup }}
     />
   );
 }
