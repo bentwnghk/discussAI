@@ -458,7 +458,7 @@ export default function RespondPage() {
 
     setIsPreparing(true);
     setProgress(5);
-    setProgressLabel("Preparing files...");
+    setProgressLabel("Preparing file...");
     try {
       const formData = new FormData();
       formData.append("inputMethod", inputMethod);

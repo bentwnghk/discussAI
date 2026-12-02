@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, FileText, Upload, X } from "lucide-react";
+import { FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -28,28 +28,27 @@ function isImageFile(file: File): boolean {
 
 export function FileUpload({ files, onFilesChange }: FileUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
-  // Object URLs for image previews, index-aligned with `files`.
-  const [previewUrls, setPreviewUrls] = useState<(string | null)[]>([]);
-  const previewUrlsRef = useRef(previewUrls);
+  // Object URL for the current file's image preview, if it is an image.
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewUrlRef = useRef(previewUrl);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
 
-  // Keep the ref in sync so the unmount cleanup revokes the latest URLs.
+  // Keep the ref in sync so the unmount cleanup revokes the latest URL.
   useEffect(() => {
-    previewUrlsRef.current = previewUrls;
-  }, [previewUrls]);
+    previewUrlRef.current = previewUrl;
+  }, [previewUrl]);
 
-  // Revoke any remaining object URLs when the component unmounts.
+  // Revoke the object URL when the component unmounts.
   useEffect(() => {
     return () => {
-      previewUrlsRef.current.forEach((url) => {
-        if (url) URL.revokeObjectURL(url);
-      });
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     };
   }, []);
 
   const addFiles = useCallback(
     (incoming: FileList | File[]) => {
+      // Only one file/photo at a time; the current one must be deleted first.
+      if (files.length > 0) return;
       const accepted = Array.from(incoming).filter((f) => {
         const ext = `.${f.name.split(".").pop()?.toLowerCase() ?? ""}`;
         return (
@@ -57,16 +56,11 @@ export function FileUpload({ files, onFilesChange }: FileUploadProps) {
           [".jpg", ".jpeg", ".png", ".pdf", ".docx"].includes(ext)
         );
       });
-      if (accepted.length === 0) return;
-      // Mint preview URLs for images as the files are added, keeping the
-      // array index-aligned with `files`.
-      const urls = accepted.map((f) =>
-        isImageFile(f) ? URL.createObjectURL(f) : null
-      );
-      setPreviewUrls((prev) =>
-        files.length === 0 ? urls : [...prev, ...urls]
-      );
-      onFilesChange([...files, ...accepted]);
+      const [file] = accepted;
+      if (!file) return;
+      // Mint the preview URL for images as the file is added.
+      setPreviewUrl(isImageFile(file) ? URL.createObjectURL(file) : null);
+      onFilesChange([file]);
     },
     [files, onFilesChange]
   );
@@ -80,6 +74,18 @@ export function FileUpload({ files, onFilesChange }: FileUploadProps) {
     [addFiles]
   );
 
+  // Support pasting files (e.g. screenshots or copied files) with Ctrl+V.
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      const clipboardFiles = Array.from(e.clipboardData?.files ?? []);
+      if (clipboardFiles.length === 0) return;
+      e.preventDefault();
+      addFiles(clipboardFiles);
+    };
+    document.addEventListener("paste", handlePaste);
+    return () => document.removeEventListener("paste", handlePaste);
+  }, [addFiles]);
+
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       if (e.target.files && e.target.files.length > 0) {
@@ -91,36 +97,11 @@ export function FileUpload({ files, onFilesChange }: FileUploadProps) {
     [addFiles]
   );
 
-  const removeFile = useCallback(
-    (index: number) => {
-      const url = previewUrls[index];
-      if (url) URL.revokeObjectURL(url);
-      setPreviewUrls((prev) => prev.filter((_, i) => i !== index));
-      onFilesChange(files.filter((_, i) => i !== index));
-    },
-    [files, previewUrls, onFilesChange]
-  );
-
-  const hiddenInputs = (
-    <>
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        accept={ACCEPTED_EXTENSIONS}
-        onChange={handleChange}
-        className="hidden"
-      />
-      <input
-        ref={cameraInputRef}
-        type="file"
-        accept="image/jpeg,image/png"
-        capture="environment"
-        onChange={handleChange}
-        className="hidden"
-      />
-    </>
-  );
+  const removeFile = useCallback(() => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
+    onFilesChange([]);
+  }, [previewUrl, onFilesChange]);
 
   if (files.length === 0) {
     return (
@@ -139,128 +120,63 @@ export function FileUpload({ files, onFilesChange }: FileUploadProps) {
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
         >
-          <div className="space-y-3">
+          <div className="space-y-2">
             <div className="text-4xl">📸</div>
             <p className="text-sm text-muted-foreground">
-              Drag & drop files here, or click to browse
+              Drag &amp; drop or paste a file here, or click to browse
             </p>
             <p className="text-xs text-muted-foreground">
               Supports JPG, JPEG, PNG, PDF, DOCX
             </p>
-            <div className="flex flex-wrap justify-center gap-2 pt-1">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  fileInputRef.current?.click();
-                }}
-              >
-                <Upload data-icon="inline-start" />
-                Upload File
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  cameraInputRef.current?.click();
-                }}
-              >
-                <Camera data-icon="inline-start" />
-                Take Photo
-              </Button>
-            </div>
           </div>
         </Card>
-        {hiddenInputs}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={ACCEPTED_EXTENSIONS}
+          onChange={handleChange}
+          className="hidden"
+        />
       </div>
     );
   }
 
+  const currentFile = files[0];
+
   return (
-    <div className="space-y-3">
-      <div
-        className={`rounded-xl border-2 border-dashed p-2 transition-colors ${
-          isDragging ? "border-primary bg-primary/5" : "border-transparent"
-        }`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={handleDrop}
-      >
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {files.map((file, index) => {
-            const isImage = isImageFile(file);
-            const url = isImage ? previewUrls[index] ?? null : null;
-            return (
-              <div
-                key={`${file.name}-${index}`}
-                className="relative overflow-hidden rounded-xl border bg-muted/40"
-              >
-                {isImage ? (
-                  url ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- blob URL preview
-                    <img
-                      src={url}
-                      alt={file.name}
-                      className="aspect-square w-full object-cover"
-                    />
-                  ) : (
-                    <div className="aspect-square w-full animate-pulse bg-muted" />
-                  )
-                ) : (
-                  <div className="flex aspect-square w-full flex-col items-center justify-center gap-2 p-3 text-center">
-                    <FileText className="size-8 text-muted-foreground" />
-                    <span className="line-clamp-2 break-all text-[11px] leading-tight text-muted-foreground">
-                      {file.name}
-                    </span>
-                  </div>
-                )}
-                {isImage && (
-                  <div className="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1">
-                    <span className="block truncate text-[11px] text-white">
-                      {file.name}
-                    </span>
-                  </div>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Remove ${file.name}`}
-                  className="absolute right-1.5 top-1.5 rounded-full bg-background/80 text-foreground shadow-sm backdrop-blur hover:bg-background hover:text-destructive"
-                  onClick={() => removeFile(index)}
-                >
-                  <X />
-                </Button>
-              </div>
-            );
-          })}
+    <div className="flex justify-center">
+      <div className="relative w-full max-w-xs overflow-hidden rounded-xl border bg-muted/40">
+        {isImageFile(currentFile) ? (
+          previewUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- blob URL preview
+            <img
+              src={previewUrl}
+              alt={currentFile.name}
+              className="aspect-square w-full object-cover"
+            />
+          ) : (
+            <div className="aspect-square w-full animate-pulse bg-muted" />
+          )
+        ) : (
+          <div className="flex aspect-square w-full flex-col items-center justify-center gap-2 p-3">
+            <FileText className="size-8 text-muted-foreground" />
+          </div>
+        )}
+        <div className="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1">
+          <span className="block truncate text-[11px] text-white">
+            {currentFile.name}
+          </span>
         </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
         <Button
-          variant="outline"
-          size="sm"
-          onClick={() => fileInputRef.current?.click()}
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Remove ${currentFile.name}`}
+          className="absolute right-1.5 top-1.5 rounded-full bg-background/80 text-foreground shadow-sm backdrop-blur hover:bg-background hover:text-destructive"
+          onClick={removeFile}
         >
-          <Upload data-icon="inline-start" />
-          Upload New File
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => cameraInputRef.current?.click()}
-        >
-          <Camera data-icon="inline-start" />
-          Take New Photo
+          <X />
         </Button>
       </div>
-
-      {hiddenInputs}
     </div>
   );
 }

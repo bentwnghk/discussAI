@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
 
           if (files.length === 0 && preExtractedTexts.length === 0) {
             if (creditsDeducted) {
-              await refundCredits(userId!, getGenerationCost(), "Refund: no files uploaded", generationId);
+              await refundCredits(userId!, getGenerationCost(), "Refund: no file uploaded", generationId);
             }
             sendEvent(controller, { type: "error", message: "Please upload at least one file." });
             controller.close();
@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
           sendEvent(controller, {
             type: "progress",
             stage: "processing_files",
-            message: "Extracting text from uploaded files...",
+            message: "Extracting text from uploaded file...",
           });
 
           const allFileNames = [

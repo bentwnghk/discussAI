@@ -121,7 +121,7 @@ export default function DiscussPage() {
     setSavedSessionId(null);
     setActiveContent(null);
     setProgress(5);
-    setProgressLabel("Preparing files...");
+    setProgressLabel("Preparing file...");
     setGeneratingStage(null);
 
     let generationId: string | null = null;
