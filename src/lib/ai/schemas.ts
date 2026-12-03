@@ -35,6 +35,12 @@ export const learningNotesSchema = z.object({
 
 export const dialogueSchema = z.object({
   scratchpad: z.string(),
+  topic: z
+    .string()
+    .min(1)
+    .describe(
+      "The discussion topic stated in one short sentence of plain English, extracted from the input material."
+    ),
   dialogue: z.array(dialogueItemSchema).min(4),
   learning_notes: learningNotesSchema,
 });

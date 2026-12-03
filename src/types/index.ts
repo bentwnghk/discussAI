@@ -56,6 +56,7 @@ export interface AdjustResponse {
 
 export interface Dialogue {
   scratchpad: string;
+  topic: string;
   dialogue: DialogueItem[];
   learning_notes: LearningNotes;
 }

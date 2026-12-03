@@ -202,6 +202,13 @@ export async function POST(req: NextRequest) {
         const mode = dialogueMode as "Normal" | "Deeper";
         const dialogue = await generateDialogue(fullText, mode, apiKey, studentIdeas);
 
+        // Prefer the AI-extracted topic for non-wizard sessions so photo/file
+        // uploads aren't titled after generic file names like "image".
+        const aiTopic = dialogue.topic.trim();
+        if (!topicLabelOverride && aiTopic) {
+          topicLabel = aiTopic.slice(0, 200);
+        }
+
         sendEvent(controller, {
           type: "progress",
           stage: "finalizing",
