@@ -132,7 +132,7 @@ export default function DiscussPage() {
       if (studentIdeas && wizardData) {
         formData.append("inputMethod", "Enter Topic");
         formData.append("text", wizardData.extractedText);
-        formData.append("topicLabel", wizardData.titleLabel);
+        formData.append("topicLabel", wizardData.topic);
         formData.append("studentIdeas", JSON.stringify(studentIdeas));
       } else if (inputMethod === "Enter Topic") {
         formData.append("inputMethod", inputMethod);

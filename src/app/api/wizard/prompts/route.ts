@@ -39,7 +39,6 @@ export async function POST(req: NextRequest) {
     const { kind, inputMethod, text, question } = parsed.data;
 
     let fullText = "";
-    let titleLabel = "";
 
     if (inputMethod === "Upload Files") {
       const files: File[] = [];
@@ -47,7 +46,6 @@ export async function POST(req: NextRequest) {
         if (f instanceof File) files.push(f);
       });
       const preExtractedTexts = formData.getAll("preExtractedText") as string[];
-      const fileNames = formData.getAll("fileName") as string[];
 
       if (files.length === 0 && preExtractedTexts.length === 0) {
         return NextResponse.json(
@@ -57,11 +55,6 @@ export async function POST(req: NextRequest) {
       }
 
       const texts = preExtractedTexts.map((t) => t.trim()).filter(Boolean);
-      const names = fileNames.map((n) => n.replace(/\.[^/.]+$/, ""));
-      if (names.length === 0) {
-        names.push(...files.map((f) => f.name.replace(/\.[^/.]+$/, "")));
-      }
-      titleLabel = names.join(", ");
 
       const tmpDir = path.join(process.cwd(), "tmp", "uploads");
       await mkdir(tmpDir, { recursive: true });
@@ -84,7 +77,6 @@ export async function POST(req: NextRequest) {
         );
       }
       fullText = text;
-      titleLabel = text.trim().slice(0, 80) + (text.trim().length > 80 ? "…" : "");
     }
 
     if (!fullText.trim()) {
@@ -97,7 +89,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ...result,
       extractedText: fullText,
-      titleLabel,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "An error occurred.";

@@ -176,7 +176,6 @@ export interface WizardPromptsResponse {
   context: string;
   prompts: WizardPrompt[];
   extractedText: string;
-  titleLabel: string;
 }
 
 export interface StudentIdea {
