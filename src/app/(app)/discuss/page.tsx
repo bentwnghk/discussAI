@@ -677,6 +677,7 @@ export default function DiscussPage() {
           <Button
             variant="ghost"
             onClick={() => router.push("/history")}
+            disabled={isGenerating || isPreparingWizard || wizardData !== null}
           >
             <History className="mr-2 h-4 w-4" />
             View History
