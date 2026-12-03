@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import { prepareImageForOcr } from "@/lib/image-client";
+import { ImageRegionSelector } from "@/components/discuss/image-region-selector";
+import { cropImage, prepareImageForOcr, type CropRect } from "@/lib/image-client";
 import type { StudentIdea, WizardKind, WizardPromptsResponse } from "@/types";
 import {
   ArrowLeft,
@@ -104,6 +105,7 @@ export function GuidedWizard({
   const [scanNotice, setScanNotice] = useState<Record<number, { kind: "ok" | "empty" | "error"; message: string; undoTo?: string }>>({});
   const answersRef = useRef(answers);
   answersRef.current = answers;
+  const [pending, setPending] = useState<{ index: number; file: File; url: string } | null>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
@@ -171,10 +173,37 @@ export function GuidedWizard({
     }
   };
 
+  const clearPending = () => {
+    setPending((p) => {
+      if (p) URL.revokeObjectURL(p.url);
+      return null;
+    });
+  };
+
   const onFileChosen = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (file) void handlePhoto(step, file);
+    if (!file) return;
+    clearPending();
+    setPending({ index: step, file, url: URL.createObjectURL(file) });
+  };
+
+  const onRegionConfirmed = async (rect: CropRect | null) => {
+    if (!pending) return;
+    const { index, file } = pending;
+    clearPending();
+    if (!rect) {
+      void handlePhoto(index, file);
+      return;
+    }
+    try {
+      void handlePhoto(index, await cropImage(file, rect));
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Sorry, we couldn't crop that photo.";
+      setScanNotice((p) => ({ ...p, [index]: { kind: "error", message } }));
+      toast.error(message);
+    }
   };
 
   const handleSubmit = () => {
@@ -270,6 +299,13 @@ export function GuidedWizard({
                 className="hidden"
                 onChange={onFileChosen}
               />
+              {pending && pending.index === step && !isScanning && (
+                <ImageRegionSelector
+                  src={pending.url}
+                  onConfirm={(rect) => void onRegionConfirmed(rect)}
+                  onCancel={clearPending}
+                />
+              )}
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"

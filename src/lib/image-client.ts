@@ -25,3 +25,31 @@ export async function prepareImageForOcr(file: File): Promise<File> {
   if (!blob) throw new Error("Your browser couldn't process the photo.");
   return new File([blob], "notes.jpg", { type: "image/jpeg" });
 }
+
+export interface CropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export async function cropImage(file: File, rect: CropRect): Promise<File> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const sx = Math.round(rect.x * bitmap.width);
+  const sy = Math.round(rect.y * bitmap.height);
+  const sw = Math.max(1, Math.min(bitmap.width - sx, Math.round(rect.width * bitmap.width)));
+  const sh = Math.max(1, Math.min(bitmap.height - sy, Math.round(rect.height * bitmap.height)));
+  const canvas = document.createElement("canvas");
+  canvas.width = sw;
+  canvas.height = sh;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Your browser couldn't process the photo.");
+  ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", 0.9)
+  );
+  if (!blob) throw new Error("Your browser couldn't process the photo.");
+  return new File([blob], "notes.jpg", { type: "image/jpeg" });
+}
+
