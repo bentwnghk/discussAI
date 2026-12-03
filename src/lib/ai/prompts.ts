@@ -49,6 +49,7 @@ const LEARNING_NOTES_SHAPE = `    "learning_notes": {
 
 export const JSON_OUTPUT_RULES_DIALOGUE = buildJsonOutputRules(`{
   "scratchpad": "your brief planning and outline notes as plain text",
+  "topic": "the discussion topic stated in one short sentence of plain English",
   "dialogue": [
     { "text": "one complete spoken turn by this candidate", "speaker": "Candidate A" },
     { "text": "...", "speaker": "Candidate B" },
@@ -57,7 +58,7 @@ export const JSON_OUTPUT_RULES_DIALOGUE = buildJsonOutputRules(`{
   ],
 ${LEARNING_NOTES_SHAPE}
 }
-"speaker" must be one of "Candidate A", "Candidate B", "Candidate C", "Candidate D". The "dialogue" array must contain every turn from all four candidates (each candidate speaks 4-6 times).`);
+"speaker" must be one of "Candidate A", "Candidate B", "Candidate C", "Candidate D". The "dialogue" array must contain every turn from all four candidates (each candidate speaks 4-6 times). Always include "topic".`);
 
 export const JSON_OUTPUT_RULES_RESPONSE = buildJsonOutputRules(`{
   "scratchpad": "your brief planning and outline notes as plain text",

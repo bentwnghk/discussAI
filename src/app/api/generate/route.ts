@@ -204,7 +204,7 @@ export async function POST(req: NextRequest) {
 
         // Prefer the AI-extracted topic for non-wizard sessions so photo/file
         // uploads aren't titled after generic file names like "image".
-        const aiTopic = dialogue.topic.trim();
+        const aiTopic = dialogue.topic?.trim() ?? "";
         if (!topicLabelOverride && aiTopic) {
           topicLabel = aiTopic.slice(0, 200);
         }

@@ -37,7 +37,7 @@ export const dialogueSchema = z.object({
   scratchpad: z.string(),
   topic: z
     .string()
-    .min(1)
+    .optional()
     .describe(
       "The discussion topic stated in one short sentence of plain English, extracted from the input material."
     ),
