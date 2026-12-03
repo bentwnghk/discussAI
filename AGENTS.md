@@ -152,10 +152,10 @@ scripts/                        # SQL migrations (init-db.sql + incremental migr
 
 ## Authentication (NextAuth v5)
 
-The project uses **next-auth v5 (beta.31)** with **Google OAuth** as the sole provider.
+The project uses **next-auth v5 (beta.32)** with **Google OAuth** as the sole provider.
 
 - **`src/lib/auth.ts`**: Full config with `@auth/drizzle-adapter` (PostgreSQL). Session strategy is **JWT** (not database). Includes `ensureCreditsRecord()` callback to grant welcome credits on first sign-in.
-- **`src/proxy.ts`**: Uses NextAuth's `auth()` as the request handler. (Next.js 16 renamed the `middleware` file convention to `proxy`; the old name is deprecated.) Protects every route except the static assets excluded by its matcher and the public routes `/`, `/login`, `/auth/*`, `/listen`, `/api/auth/*`, `/api/stripe/webhook`, `/api/cron/*` and `/api/public/*`. Returns 401 JSON for unauthenticated API calls; redirects to `/login` for pages.
+- **`src/proxy.ts`**: Uses NextAuth's `auth()` as the request handler. (Next.js 16 renamed the `middleware` file convention to `proxy`; the old name is deprecated.) Protects every route except the static assets excluded by its matcher and the public routes `/`, `/login`, `/auth/*`, `/listen`, `/api/auth/*`, `/api/stripe/webhook`, `/api/cron/*` and `/api/public/*`. Returns 401 JSON for unauthenticated API calls; redirects to `/login` for pages. It takes `req.auth.user`, not the bare `req.auth`, as proof of a session, so a broken Auth.js configuration (an unset `AUTH_SECRET`, for instance) denies access instead of granting it to everyone.
 - **Session**: JWT tokens carry `user.id`. Client-side access via `SessionProvider`.
 - **Session security** (`src/lib/session-security.ts` reads the env vars; all three are wired through `docker-compose.yml`):
   - `SESSION_MAX_AGE` (seconds, default 259200 = 3 days): a session ends this long after sign-in, however actively it is used. Auth.js slides the JWT expiry forward on every request, so the `jwt` callback checks the sign-in time carried in the token (`sessionStartedAt`) and returns `null` to end the session.
@@ -225,6 +225,8 @@ API routes are in `src/app/api/`. Key endpoints:
 | `/api/user/api-key` | GET/PUT | Manage user's own API key |
 | `/api/user/credits` | GET | Get credit balance |
 | `/api/user/purchases` | GET | Get purchase history |
+
+**Streamed responses**: `/api/generate` and `/api/respond` stream server-sent events with the headers in `src/lib/sse.ts`. Keep `Cache-Control: no-transform` on anything streamed: since Next.js 16.5 the server gzips route handler responses, and gzip holds a stream back until it ends. The server also streams route handler bodies without their `Content-Length`; nothing here depends on it (audio clips are small, and the rest is read whole).
 
 ### 2. File Processing Pipeline
 

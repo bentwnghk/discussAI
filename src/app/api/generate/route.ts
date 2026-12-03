@@ -7,6 +7,7 @@ import type { StudentIdea } from "@/types";
 import { auth } from "@/lib/auth";
 import { getUserApiKey } from "@/lib/db/user-api-key";
 import { deductCredits, refundCredits, refundGeneration, getGenerationCost } from "@/lib/db/credits";
+import { SSE_HEADERS } from "@/lib/sse";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { randomUUID } from "crypto";
@@ -258,11 +259,5 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      Connection: "keep-alive",
-    },
-  });
+  return new Response(stream, { headers: SSE_HEADERS });
 }

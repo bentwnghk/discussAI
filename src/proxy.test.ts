@@ -142,3 +142,43 @@ describe("proxy", () => {
     }
   });
 });
+
+// Auth.js reports the fault, as it should. The point is what the proxy does
+// about it: a configuration error must deny access, never grant it to everyone
+// (CVE-2026-73421).
+describe("proxy when Auth.js is misconfigured", () => {
+  beforeEach(async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // As when the variable is missing from the server's environment: docker
+    // compose passes an unset AUTH_SECRET through as an empty string.
+    vi.stubEnv("AUTH_SECRET", "");
+    vi.resetModules();
+    proxy = (await import("@/proxy")).default as typeof proxy;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test("signed-out visitors are still kept out", async () => {
+    expect((await visit("/discuss")).location).toBe(`${BASE}/login`);
+    // /api/audio relies on the proxy alone for authentication.
+    expect((await visit("/api/audio/x.wav")).status).toBe(401);
+    expect((await visit("/api/user/credits")).status).toBe(401);
+  });
+
+  test("a session cookie is no proof either: without a secret it cannot be checked", async () => {
+    const cookie = await tokenFor(signedIn({ sessionId: randomUUID() }));
+
+    const result = await visit("/discuss", cookie);
+
+    expect(result.status).toBe(307);
+    expect(result.location).toBe(`${BASE}/?reason=expired`);
+  });
+
+  test("public pages still render", async () => {
+    for (const path of ["/", "/listen", "/login"]) {
+      expect((await visit(path)).status).toBe(200);
+    }
+  });
+});

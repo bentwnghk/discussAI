@@ -5,6 +5,7 @@ import type { StudentIdea } from "@/types";
 import { auth } from "@/lib/auth";
 import { getUserApiKey } from "@/lib/db/user-api-key";
 import { deductCredits, refundCredits, refundGeneration, getResponseCost } from "@/lib/db/credits";
+import { SSE_HEADERS } from "@/lib/sse";
 
 export const maxDuration = 180;
 
@@ -148,11 +149,5 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      Connection: "keep-alive",
-    },
-  });
+  return new Response(stream, { headers: SSE_HEADERS });
 }

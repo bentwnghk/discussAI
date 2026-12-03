@@ -134,6 +134,9 @@ export function SessionIdleTimeout({ timeoutMinutes }: { timeoutMinutes: number 
       // If the session cookie survived, the landing page passes a signed-in
       // user straight back to the app. Restart the clock so that this cannot loop.
       writeLastActivity(Date.now());
+      // A full navigation on purpose, where the router would keep the page and
+      // its state alive: the ended session must not stay in memory.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- leaves the app altogether
       window.location.assign(LANDING_PATH);
     };
 
