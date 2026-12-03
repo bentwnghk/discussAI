@@ -12,7 +12,6 @@ import type { StudentIdea, WizardKind, WizardPromptsResponse } from "@/types";
 import {
   ArrowLeft,
   ArrowRight,
-  Camera,
   Check,
   ImagePlus,
   Loader2,
@@ -106,7 +105,6 @@ export function GuidedWizard({
   const answersRef = useRef(answers);
   answersRef.current = answers;
   const [pending, setPending] = useState<{ index: number; file: File; url: string } | null>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
   const isReview = step === total;
@@ -285,14 +283,6 @@ export function GuidedWizard({
                 still edit them afterwards.
               </p>
               <input
-                ref={cameraInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={onFileChosen}
-              />
-              <input
                 ref={uploadInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
@@ -307,15 +297,6 @@ export function GuidedWizard({
                 />
               )}
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isScanning}
-                  onClick={() => cameraInputRef.current?.click()}
-                >
-                  <Camera className="mr-1.5 h-4 w-4" /> Take a photo
-                </Button>
                 <Button
                   type="button"
                   variant="outline"
