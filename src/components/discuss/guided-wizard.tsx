@@ -1,15 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { prepareImageForOcr } from "@/lib/image-client";
 import type { StudentIdea, WizardKind, WizardPromptsResponse } from "@/types";
 import {
   ArrowLeft,
   ArrowRight,
+  Camera,
   Check,
+  ImagePlus,
+  Loader2,
+  Undo2,
   Lightbulb,
   Pencil,
   Sparkles,
@@ -94,15 +100,82 @@ export function GuidedWizard({
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<string[]>(() => data.prompts.map(() => ""));
   const [showHints, setShowHints] = useState<Record<number, boolean>>({});
+  const [scanning, setScanning] = useState<Record<number, boolean>>({});
+  const [scanNotice, setScanNotice] = useState<Record<number, { kind: "ok" | "empty" | "error"; message: string; undoTo?: string }>>({});
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
 
   const isReview = step === total;
   const current = data.prompts[step];
   const currentAnswer = answers[step] ?? "";
-  const canContinue = currentAnswer.trim().length >= MIN_IDEA_LENGTH;
+  const isScanning = !!scanning[step];
+  const canContinue = currentAnswer.trim().length >= MIN_IDEA_LENGTH && !isScanning;
   const allFilled = answers.every((a) => a.trim().length >= MIN_IDEA_LENGTH);
 
   const setAnswer = (index: number, value: string) =>
     setAnswers((prev) => prev.map((a, i) => (i === index ? value : a)));
+
+  const handlePhoto = async (index: number, file: File) => {
+    setScanning((p) => ({ ...p, [index]: true }));
+    setScanNotice((p) => {
+      const { [index]: _removed, ...rest } = p;
+      void _removed;
+      return rest;
+    });
+    try {
+      const prepared = await prepareImageForOcr(file);
+      const formData = new FormData();
+      formData.append("image", prepared);
+      formData.append("context", data.prompts[index].prompt);
+      const res = await fetch("/api/wizard/ocr", { method: "POST", body: formData });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json) {
+        throw new Error(json?.error || "Sorry, we couldn't read that photo. Please try again.");
+      }
+      const text = String(json.text ?? "").trim();
+      if (!text) {
+        setScanNotice((p) => ({
+          ...p,
+          [index]: {
+            kind: "empty",
+            message:
+              "We couldn't find any writing in that photo. Try again in bright light, with the page flat and filling the picture.",
+          },
+        }));
+        return;
+      }
+      const before = answersRef.current[index];
+      setAnswers((prev) =>
+        prev.map((a, i) =>
+          i === index ? (a.trim() ? `${a.trimEnd()}\n${text}` : text) : a
+        )
+      );
+      setScanNotice((p) => ({
+        ...p,
+        [index]: {
+          kind: "ok",
+          message:
+            "We typed up your notes and fixed spelling. Please read them and fix anything that looks wrong.",
+          undoTo: before,
+        },
+      }));
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Sorry, we couldn't read that photo.";
+      setScanNotice((p) => ({ ...p, [index]: { kind: "error", message } }));
+      toast.error(message);
+    } finally {
+      setScanning((p) => ({ ...p, [index]: false }));
+    }
+  };
+
+  const onFileChosen = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) void handlePhoto(step, file);
+  };
 
   const handleSubmit = () => {
     onComplete(
@@ -173,7 +246,89 @@ export function GuidedWizard({
               maxLength={4000}
               placeholder="Write your ideas here, in any words you like. English, Chinese, or both. It's okay if it's not perfect!"
               autoFocus
+              disabled={isScanning}
             />
+
+            <div className="rounded-lg border border-dashed p-3 space-y-2">
+              <p className="text-sm font-medium">✍️ Already wrote your ideas on paper?</p>
+              <p className="text-xs text-muted-foreground">
+                Take a photo of your handwritten notes and we&apos;ll type them up for you. You can
+                still edit them afterwards.
+              </p>
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={onFileChosen}
+              />
+              <input
+                ref={uploadInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
+                className="hidden"
+                onChange={onFileChosen}
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isScanning}
+                  onClick={() => cameraInputRef.current?.click()}
+                >
+                  <Camera className="mr-1.5 h-4 w-4" /> Take a photo
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isScanning}
+                  onClick={() => uploadInputRef.current?.click()}
+                >
+                  <ImagePlus className="mr-1.5 h-4 w-4" /> Upload a photo
+                </Button>
+              </div>
+
+              {isScanning && (
+                <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Reading your handwriting... this
+                  takes a few seconds.
+                </p>
+              )}
+              {!isScanning && scanNotice[step] && (
+                <div
+                  role={scanNotice[step].kind === "ok" ? "status" : "alert"}
+                  className={cn(
+                    "rounded-md p-2 text-sm",
+                    scanNotice[step].kind === "ok"
+                      ? "bg-green-50 text-green-900 dark:bg-green-950/40 dark:text-green-200"
+                      : "bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+                  )}
+                >
+                  <p>{scanNotice[step].message}</p>
+                  {scanNotice[step].kind === "ok" && scanNotice[step].undoTo !== undefined && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="mt-1 h-7 px-2"
+                      onClick={() => {
+                        setAnswer(step, scanNotice[step].undoTo ?? "");
+                        setScanNotice((p) => {
+                          const { [step]: _removed, ...rest } = p;
+                          void _removed;
+                          return rest;
+                        });
+                      }}
+                    >
+                      <Undo2 className="mr-1 h-3.5 w-3.5" /> Undo
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground">
               {ENCOURAGEMENTS[step % ENCOURAGEMENTS.length]}
             </p>
