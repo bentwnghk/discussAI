@@ -2,6 +2,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { generateText } from "ai";
 import fs from "fs/promises";
 import path from "path";
+import { getFallbackModel } from "@/lib/ai/models";
 
 export async function extractTextFromImage(
   filePath: string,
@@ -26,7 +27,7 @@ export async function extractTextFromImage(
     model: openai.chat(
       process.env.OPENAI_MODEL_OCR ||
         process.env.OPENAI_MODEL_NORMAL ||
-        "gpt-6-luna"
+        getFallbackModel()
     ),
     messages: [
       {
@@ -66,7 +67,7 @@ export async function extractHandwrittenNotes(
     model: openai.chat(
       process.env.OPENAI_MODEL_OCR ||
         process.env.OPENAI_MODEL_NORMAL ||
-        "gpt-4.1-mini"
+        getFallbackModel()
     ),
     system: `You transcribe photos of handwritten notes written by Hong Kong secondary students. The notes may be in English, Traditional Chinese, or a mix.
 

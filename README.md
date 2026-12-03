@@ -556,6 +556,7 @@ See [`.env.example`](.env.example) for the full list. Key variables:
 | `OPENAI_BASE_URL` | OpenAI-compatible endpoint URL |
 | `OPENAI_MODEL_NORMAL` | Model for standard discussions |
 | `OPENAI_MODEL_DEEP` | Model for deeper analysis |
+| `FALLBACK_MODEL` | Last-resort model when a purpose-specific model env var is unset (default: `gpt-4.1-mini`) |
 | `DATABASE_URL` | PostgreSQL connection string |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google OAuth credentials |
 | `STRIPE_SECRET_KEY` | Stripe API key |

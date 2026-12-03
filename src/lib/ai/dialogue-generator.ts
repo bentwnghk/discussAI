@@ -3,6 +3,7 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { adjustedContentSchema, dialogueSchema, individualResponseSchema, questionExtractionSchema, wizardPromptsSchema } from "./schemas";
 import { buildAdjustPrompt, buildDialoguePrompt, buildIndividualResponsePrompt, QUESTION_EXTRACTION_SYSTEM, buildQuestionExtractionPrompt, WIZARD_PROMPTS_SYSTEM, buildWizardPromptsPrompt } from "./prompts";
 import { normalizeLearningNotes } from "./notes-formatter";
+import { getFallbackModel } from "./models";
 import type {
   AdjustLevel,
   Dialogue,
@@ -24,8 +25,8 @@ function getOpenAIClient(apiKey?: string) {
 
 function getModelId(mode: DialogueMode) {
   return mode === "Deeper"
-    ? process.env.OPENAI_MODEL_DEEP || "gpt-4.1"
-    : process.env.OPENAI_MODEL_NORMAL || "gpt-4.1-mini";
+    ? process.env.OPENAI_MODEL_DEEP || getFallbackModel()
+    : process.env.OPENAI_MODEL_NORMAL || getFallbackModel();
 }
 
 function isReasoningModel(modelId: string) {
@@ -240,7 +241,7 @@ export async function extractQuestions(
   apiKey?: string
 ): Promise<string[]> {
   const openai = getOpenAIClient(apiKey);
-  const modelId = process.env.OPENAI_MODEL_QUESTION_EXTRACTION || process.env.OPENAI_MODEL_NORMAL || "gpt-4.1-mini";
+  const modelId = process.env.OPENAI_MODEL_QUESTION_EXTRACTION || process.env.OPENAI_MODEL_NORMAL || getFallbackModel();
 
   const { object } = await generateObject({
     model: openai.chat(modelId),
@@ -264,7 +265,7 @@ export async function generateWizardPrompts(
   apiKey?: string
 ) {
   const openai = getOpenAIClient(apiKey);
-  const modelId = process.env.OPENAI_MODEL_QUESTION_EXTRACTION || process.env.OPENAI_MODEL_NORMAL || "gpt-4.1-mini";
+  const modelId = process.env.OPENAI_MODEL_QUESTION_EXTRACTION || process.env.OPENAI_MODEL_NORMAL || getFallbackModel();
 
   const { object } = await generateObject({
     model: openai.chat(modelId),

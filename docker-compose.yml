@@ -40,6 +40,8 @@ services:
       OPENAI_MODEL_DEEP: ${OPENAI_MODEL_DEEP:-gpt-4.1}
       OPENAI_MODEL_QUESTION_EXTRACTION: ${OPENAI_MODEL_QUESTION_EXTRACTION:-gpt-4.1-mini}
       OPENAI_MODEL_OCR: ${OPENAI_MODEL_OCR:-gpt-5-nano}
+      # Last-resort model when a purpose-specific model env var is unset
+      FALLBACK_MODEL: ${FALLBACK_MODEL:-gpt-4.1-mini}
       OPENAI_REASONING_EFFORT: ${OPENAI_REASONING_EFFORT:-none}
       OPENAI_NO_TEMPERATURE_MODELS: ${OPENAI_NO_TEMPERATURE_MODELS:-^claude}
       AUTH_SECRET: ${AUTH_SECRET}
