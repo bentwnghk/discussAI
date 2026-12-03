@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
 import { isNotNull, or, sql } from "drizzle-orm";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
+import { deleteExpiredUserSessions } from "@/lib/db/user-sessions";
 import type { AdjustedVersions } from "@/types";
 
 const AUDIO_DIR = path.join(process.cwd(), "tmp", "audio");
@@ -19,6 +20,10 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // Past their lifetime, so no longer usable: sessions count towards
+    // MAX_CONCURRENT_SESSIONS only until then, whenever they are removed.
+    const deletedSessions = await deleteExpiredUserSessions();
+
     let deletedFiles = 0;
 
     const files = await readdir(AUDIO_DIR).catch(() => [] as string[]);
@@ -79,6 +84,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       deletedFiles,
+      deletedSessions,
       expiredCount: expiredFilenames.size,
     });
   } catch (error) {

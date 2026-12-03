@@ -4,6 +4,7 @@ import { Providers } from "@/components/providers";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { auth } from "@/lib/auth";
+import { getSessionIdleTimeoutMinutes } from "@/lib/session-security";
 import "./globals.css";
 
 const APP_NAME = "Mr.🆖 DiscussAI";
@@ -83,7 +84,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
-        <Providers session={session}>
+        <Providers session={session} idleTimeoutMinutes={getSessionIdleTimeoutMinutes()}>
           <Header />
           <main className="flex-1">{children}</main>
           <Footer />

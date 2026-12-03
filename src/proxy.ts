@@ -1,6 +1,10 @@
 import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 
+// NextAuth's session cookie: on HTTPS it carries the "__Secure-" prefix, and a
+// large one is split into chunks ("authjs.session-token.0", ".1", ...).
+const SESSION_COOKIE = /^(?:__Secure-)?authjs\.session-token(?:\.\d+)?$/;
+
 export default auth((req) => {
   const { pathname } = req.nextUrl;
   const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/auth");
@@ -15,7 +19,13 @@ export default auth((req) => {
   }
 
   if (!req.auth && !isAuthPage && pathname !== "/" && !pathname.startsWith("/listen")) {
-    return NextResponse.redirect(new URL("/login", req.url));
+    // A session cookie that NextAuth has just rejected (expired, or ended by a
+    // newer sign-in on another device) sends the user to the landing page, which
+    // says why. No cookie at all is a visitor who simply has to sign in.
+    const sessionCookie = req.cookies.getAll().some((cookie) => SESSION_COOKIE.test(cookie.name));
+    return NextResponse.redirect(
+      sessionCookie ? new URL("/?reason=expired", req.url) : new URL("/login", req.url)
+    );
   }
 
   if (req.auth && isAuthPage) {

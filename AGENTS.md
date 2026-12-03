@@ -23,8 +23,11 @@ The project uses **npm** as the primary package manager (Node >= 18).
 
 ### Testing
 
-- **Status**: Currently, there are no automated tests in the codebase.
-- **Guideline**: If adding tests, use **Vitest** following standard Next.js patterns. Place test files next to the code they test (e.g., `ComponentName.test.tsx`) or in a `__tests__` directory.
+- **Runner**: **Vitest**, set up the standard Next.js way (`vitest.config.ts`: Testing Library, jsdom, `vite-tsconfig-paths`). `npm test` runs once and `npm test:watch` watches. Tests live next to the code they cover as `*.test.ts(x)`: component tests start with a `// @vitest-environment jsdom` line, everything else runs in Node.
+- **Database**: no server needed. `src/test/database.ts` gives each test file a private PostgreSQL (PGlite, the real server compiled to WebAssembly) loaded from `scripts/init-db.sql`; the test hands it to the code in place of the app's connection with `vi.mock("@/lib/db", ...)` (see `src/lib/db/user-sessions.test.ts`). `resetTestDatabase()` empties it and runs the init script again, so add any table a test needs to `scripts/init-db.sql`.
+- **Browser code**: `src/test/client.ts` stubs what components use that jsdom lacks or refuses: `window.location`, `matchMedia` and the next-auth endpoints (`fetch`), so navigation and requests can be asserted.
+- **Auth settings**: `src/lib/auth.ts` reads `SESSION_MAX_AGE` and `MAX_CONCURRENT_SESSIONS` when it loads. To test another setting: `vi.stubEnv(...)`, `vi.resetModules()`, then import it again (`src/lib/auth.test.ts`).
+- **Caveats**: `next-auth` has to stay in `server.deps.inline` (`vitest.config.ts`): it imports `next/server` without the extension, as Next's bundler resolves it and Node's own loader does not. Sonner drops a toast fired before the `Toaster` has subscribed, and effects run in tree order, so anything that toasts on mount goes after the `Toaster`. `jsdom` is held at 26 and `vitest` at 3 on purpose: jsdom 31 optionally depends on `@napi-rs/canvas@^1` while the app uses `^0.1`, and vitest 5 needs `@types/node@^22` while the repo has `^20`.
 
 ### Docker
 
@@ -82,9 +85,10 @@ src/
 │   │   └── schemas.ts          # Zod schemas for dialogue output validation
 │   ├── db/
 │   │   ├── index.ts            # Drizzle ORM setup (postgres-js driver, schema export)
-│   │   ├── schema.ts           # 8 tables: users, accounts, sessions, verificationTokens, discussionSessions, credits, creditTransactions, purchases
+│   │   ├── schema.ts           # 10 tables: user, account, session, verification_token, discussion_sessions, credits, credit_transactions, purchases, sign_in_logs, user_sessions
 │   │   ├── credits.ts          # Credit system: balance, deduct, refund, purchase tracking
-│   │   └── user-api-key.ts     # User API key CRUD
+│   │   ├── user-api-key.ts     # User API key CRUD
+│   │   └── user-sessions.ts    # Session rows behind MAX_CONCURRENT_SESSIONS
 │   ├── export/
 │   │   └── docx-generator.ts   # DOCX generation (transcript + learning notes)
 │   ├── file-processing/
@@ -94,6 +98,9 @@ src/
 │   │   └── image-ocr.ts        # Image OCR via OpenAI vision
 │   └── tts/
 │       └── generate.ts         # TTS via OpenAI-compatible speech API
+├── test/
+│   ├── client.ts               # Browser stubs for component tests (location, matchMedia, next-auth fetch)
+│   └── database.ts             # A private PostgreSQL (PGlite) per test file, loaded from scripts/init-db.sql
 └── types/
     └── index.ts                # TypeScript types + speaker mappings/colors
 scripts/                        # SQL migrations (init-db.sql + incremental migrations)
@@ -150,6 +157,10 @@ The project uses **next-auth v5 (beta.31)** with **Google OAuth** as the sole pr
 - **`src/lib/auth.ts`**: Full config with `@auth/drizzle-adapter` (PostgreSQL). Session strategy is **JWT** (not database). Includes `ensureCreditsRecord()` callback to grant welcome credits on first sign-in.
 - **`src/proxy.ts`**: Uses NextAuth's `auth()` as the request handler. (Next.js 16 renamed the `middleware` file convention to `proxy`; the old name is deprecated.) Protects every route except the static assets excluded by its matcher and the public routes `/`, `/login`, `/auth/*`, `/listen`, `/api/auth/*`, `/api/stripe/webhook`, `/api/cron/*` and `/api/public/*`. Returns 401 JSON for unauthenticated API calls; redirects to `/login` for pages.
 - **Session**: JWT tokens carry `user.id`. Client-side access via `SessionProvider`.
+- **Session security** (`src/lib/session-security.ts` reads the env vars; all three are wired through `docker-compose.yml`):
+  - `SESSION_MAX_AGE` (seconds, default 259200 = 3 days): a session ends this long after sign-in, however actively it is used. Auth.js slides the JWT expiry forward on every request, so the `jwt` callback checks the sign-in time carried in the token (`sessionStartedAt`) and returns `null` to end the session.
+  - `MAX_CONCURRENT_SESSIONS` (default 3, `0` = unlimited): each sign-in inserts a row into `user_sessions` (`src/lib/db/user-sessions.ts`) and deletes the user's oldest sessions past the limit. Every request then requires its session's row (`token.sessionId`; Auth.js's own `jti` changes per request and cannot be used) to still exist and be unexpired. Signing out deletes the row; the cron removes expired rows. Sign-in fails if the session cannot be recorded (e.g. the migration has not been applied), while an existing session survives a failed lookup (the error is logged) rather than being signed out.
+  - `SESSION_IDLE_TIMEOUT_MINUTES` (default 30, `0` = disabled): `src/components/session-idle-timeout.tsx` records activity in `localStorage` (shared across tabs) and calls `signOut` when it stops, landing on `/`, where `SignedOutNotice` (`src/components/signed-out-notice.tsx`) says why once, through a `sessionStorage` marker. The proxy sends a session that Auth.js has just rejected to `/?reason=expired`, which the same component explains (then drops the query string); a request without any session cookie still goes to `/login`. It is mounted in `src/components/providers.tsx` right after the `Toaster`, because sonner drops a toast fired before the `Toaster` has subscribed.
 
 ---
 
@@ -158,7 +169,7 @@ The project uses **next-auth v5 (beta.31)** with **Google OAuth** as the sole pr
 The project uses **PostgreSQL 16** with **Drizzle ORM**.
 
 - **Connection**: `postgres-js` driver configured in `src/lib/db/index.ts`.
-- **Schema**: All tables defined in `src/lib/db/schema.ts` (8 tables: `user`, `account`, `session`, `verification_token`, `discussion_sessions`, `credits`, `credit_transactions`, `purchases`).
+- **Schema**: All tables defined in `src/lib/db/schema.ts` (10 tables: `user`, `account`, `session`, `verification_token`, `discussion_sessions`, `credits`, `credit_transactions`, `purchases`, `sign_in_logs`, `user_sessions`).
 - **Data Access**: Server-side queries in `src/lib/db/*.ts` files (e.g., `credits.ts`, `user-api-key.ts`). All database operations should go through these modules.
 - **Migrations**: SQL migration files in `scripts/` (e.g., `init-db.sql`, `migrate-add-api-key.sql`, `migrate-add-credits.sql`). Drizzle migrations in `src/lib/db/migrations/`.
 - **Config**: `drizzle.config.ts` at project root.
@@ -244,7 +255,7 @@ API routes are in `src/app/api/`. Key endpoints:
 - **Read First**: Always read the relevant file and its neighbors before proposing edits.
 - **Follow Patterns**: If adding a new component, look at existing components in the appropriate `src/components/` subdirectory for reference implementations.
 - **Keep it Focused**: Make small, cohesive changes. Avoid unrelated refactors.
-- **Validate**: Run `npm run lint` and `npm run build` to ensure your changes don't break the build.
+- **Validate**: Run `npm run lint`, `npm test` and `npm run build` to ensure your changes don't break the build or the tests.
 - **Database Changes**: If modifying database schema, update `src/lib/db/schema.ts` and run `npm run db:generate` to create a migration. Also add a SQL migration in `scripts/` following the existing naming convention. **Every time a new SQL migration script is added to `scripts/`, `scripts/init-db.sql` must be updated too** (same schema change applied to the fresh-install DDL), because Docker initializes brand-new database volumes from `init-db.sql` only — it does not run the incremental migration scripts.
 - **API Routes**: New API routes should follow existing patterns — use Zod for input validation, Drizzle ORM for database access, and proper error handling with appropriate HTTP status codes.
 - **Communication**: Summarize what changed, where, and why. Call out tradeoffs, assumptions, and known limitations. If validation could not be run, say so explicitly.

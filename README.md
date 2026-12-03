@@ -462,6 +462,14 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) to see the app.
 
+### Tests
+
+```bash
+npm test
+```
+
+Vitest runs the unit tests that live next to the code they cover. No database server is needed: each test file gets a private PostgreSQL ([PGlite](https://pglite.dev)), and browser code runs in jsdom.
+
 ### Docker
 
 ```bash
@@ -542,7 +550,7 @@ src/
 | `/api/admin/sign-ins` | GET | All sign-in logs (admin only) |
 | `/api/public/session` | GET | Get session by access code (public) |
 | `/api/public/audio` | GET | Serve audio by access code (public) |
-| `/api/cron/cleanup-audio` | GET | Cleanup expired audio files |
+| `/api/cron/cleanup-audio` | POST | Cleanup expired audio files and ended sign-in sessions |
 
 ---
 
@@ -559,6 +567,9 @@ See [`.env.example`](.env.example) for the full list. Key variables:
 | `FALLBACK_MODEL` | Last-resort model when a purpose-specific model env var is unset (default: `gpt-4.1-mini`) |
 | `DATABASE_URL` | PostgreSQL connection string |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google OAuth credentials |
+| `SESSION_MAX_AGE` | Session maximum lifetime in seconds, counted from sign-in (default: 259200 = 3 days) |
+| `MAX_CONCURRENT_SESSIONS` | Sessions a user may have open at once; older ones end on a new sign-in (default: 3, `0` = unlimited) |
+| `SESSION_IDLE_TIMEOUT_MINUTES` | Minutes of inactivity before the browser signs the user out (default: 30, `0` = disabled) |
 | `STRIPE_SECRET_KEY` | Stripe API key |
 | `STRIPE_PUBLISHABLE_KEY` | Stripe publishable key |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |

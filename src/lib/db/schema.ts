@@ -121,6 +121,21 @@ export const signInLogs = pgTable("sign_in_logs", {
   createdAt: timestamp("createdAt", { mode: "date" }).defaultNow().notNull(),
 });
 
+// One row per signed-in session (see src/lib/db/user-sessions.ts). A session is
+// only accepted while its row exists and has not expired, which is how
+// MAX_CONCURRENT_SESSIONS ends the oldest sessions on a new sign-in.
+export const userSessions = pgTable("user_sessions", {
+  // Random id carried in the JWT (token.sessionId). Auth.js's own `jti` claim
+  // changes on every request, so it cannot identify a session.
+  id: uuid("id").primaryKey(),
+  userId: uuid("userId")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt", { mode: "date" }).defaultNow().notNull(),
+  // Sign-in time + SESSION_MAX_AGE: sessions never outlive this, however active.
+  expiresAt: timestamp("expiresAt", { mode: "date" }).notNull(),
+});
+
 export const purchases = pgTable("purchases", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("userId")

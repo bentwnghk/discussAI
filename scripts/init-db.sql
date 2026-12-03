@@ -115,6 +115,14 @@ CREATE TABLE IF NOT EXISTS "sign_in_logs" (
   "createdAt" TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+-- User Sessions (one row per signed-in session; see scripts/migrate-add-user-sessions.sql)
+CREATE TABLE IF NOT EXISTS "user_sessions" (
+  "id" UUID PRIMARY KEY,
+  "userId" UUID NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,
+  "createdAt" TIMESTAMP NOT NULL DEFAULT NOW(),
+  "expiresAt" TIMESTAMP NOT NULL
+);
+
 -- Indexes
 CREATE INDEX IF NOT EXISTS "idx_account_userId" ON "account"("userId");
 CREATE INDEX IF NOT EXISTS "idx_account_provider" ON "account"("provider", "providerAccountId");
@@ -128,5 +136,6 @@ CREATE INDEX IF NOT EXISTS "idx_purchases_userId" ON "purchases"("userId");
 CREATE INDEX IF NOT EXISTS "idx_purchases_createdAt" ON "purchases"("createdAt" DESC);
 CREATE INDEX IF NOT EXISTS "idx_sign_in_logs_userId" ON "sign_in_logs"("userId");
 CREATE INDEX IF NOT EXISTS "idx_sign_in_logs_createdAt" ON "sign_in_logs"("createdAt" DESC);
+CREATE INDEX IF NOT EXISTS "idx_user_sessions_userId" ON "user_sessions"("userId");
 
 COMMIT;

@@ -48,6 +48,12 @@ services:
       AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID}
       AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET}
       NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      # Session maximum lifetime in seconds (default: 259200 = 3 days)
+      SESSION_MAX_AGE: ${SESSION_MAX_AGE:-259200}
+      # Maximum concurrent active sessions per user — oldest sessions are pruned on new sign-in (default: 3)
+      MAX_CONCURRENT_SESSIONS: ${MAX_CONCURRENT_SESSIONS:-1}
+      # Client-side idle timeout in minutes — users are signed out after this many minutes of inactivity (default: 30)
+      SESSION_IDLE_TIMEOUT_MINUTES: ${SESSION_IDLE_TIMEOUT_MINUTES:-60}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
       STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
