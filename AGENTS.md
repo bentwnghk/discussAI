@@ -51,7 +51,7 @@ src/
 │   ├── globals.css             # Tailwind v4 CSS-first config, OKLCH theme variables
 │   ├── layout.tsx              # Root layout (fonts, providers, header/footer)
 │   ├── page.tsx                # Landing page (redirects to /discuss if authenticated)
-│   ├── (app)/                  # Authenticated route group (server-side auth guard in layout)
+│   ├── (app)/                  # Authenticated route group (server-side auth guard in layout; a backstop that also sends a visitor to `/`)
 │   │   ├── credits/page.tsx    # Credit purchase page
 │   │   ├── discuss/            # Main discussion generation page + history detail
 │   │   └── history/            # History listing + individual session view
@@ -155,12 +155,12 @@ scripts/                        # SQL migrations (init-db.sql + incremental migr
 The project uses **next-auth v5 (beta.32)** with **Google OAuth** as the sole provider.
 
 - **`src/lib/auth.ts`**: Full config with `@auth/drizzle-adapter` (PostgreSQL). Session strategy is **JWT** (not database). Includes `ensureCreditsRecord()` callback to grant welcome credits on first sign-in.
-- **`src/proxy.ts`**: Uses NextAuth's `auth()` as the request handler. (Next.js 16 renamed the `middleware` file convention to `proxy`; the old name is deprecated.) Protects every route except the static assets excluded by its matcher and the public routes `/`, `/login`, `/auth/*`, `/listen`, `/api/auth/*`, `/api/stripe/webhook`, `/api/cron/*` and `/api/public/*`. Returns 401 JSON for unauthenticated API calls; redirects to `/login` for pages. It takes `req.auth.user`, not the bare `req.auth`, as proof of a session, so a broken Auth.js configuration (an unset `AUTH_SECRET`, for instance) denies access instead of granting it to everyone.
+- **`src/proxy.ts`**: Uses NextAuth's `auth()` as the request handler. (Next.js 16 renamed the `middleware` file convention to `proxy`; the old name is deprecated.) Protects every route except the static assets excluded by its matcher and the public routes `/`, `/login`, `/auth/*`, `/listen`, `/api/auth/*`, `/api/stripe/webhook`, `/api/cron/*` and `/api/public/*`. Returns 401 JSON for unauthenticated API calls; redirects unauthenticated page requests to `/`, the landing page. It takes `req.auth.user`, not the bare `req.auth`, as proof of a session, so a broken Auth.js configuration (an unset `AUTH_SECRET`, for instance) denies access instead of granting it to everyone.
 - **Session**: JWT tokens carry `user.id`. Client-side access via `SessionProvider`.
 - **Session security** (`src/lib/session-security.ts` reads the env vars; all three are wired through `docker-compose.yml`):
   - `SESSION_MAX_AGE` (seconds, default 259200 = 3 days): a session ends this long after sign-in, however actively it is used. Auth.js slides the JWT expiry forward on every request, so the `jwt` callback checks the sign-in time carried in the token (`sessionStartedAt`) and returns `null` to end the session.
   - `MAX_CONCURRENT_SESSIONS` (default 3, `0` = unlimited): each sign-in inserts a row into `user_sessions` (`src/lib/db/user-sessions.ts`) and deletes the user's oldest sessions past the limit. Every request then requires its session's row (`token.sessionId`; Auth.js's own `jti` changes per request and cannot be used) to still exist and be unexpired. Signing out deletes the row; the cron removes expired rows. Sign-in fails if the session cannot be recorded (e.g. the migration has not been applied), while an existing session survives a failed lookup (the error is logged) rather than being signed out.
-  - `SESSION_IDLE_TIMEOUT_MINUTES` (default 30, `0` = disabled): `src/components/session-idle-timeout.tsx` records activity in `localStorage` (shared across tabs) and calls `signOut` when it stops, landing on `/`, where `SignedOutNotice` (`src/components/signed-out-notice.tsx`) says why once, through a `sessionStorage` marker. The proxy sends a session that Auth.js has just rejected to `/?reason=expired`, which the same component explains (then drops the query string); a request without any session cookie still goes to `/login`. It is mounted in `src/components/providers.tsx` right after the `Toaster`, because sonner drops a toast fired before the `Toaster` has subscribed.
+  - `SESSION_IDLE_TIMEOUT_MINUTES` (default 30, `0` = disabled): `src/components/session-idle-timeout.tsx` records activity in `localStorage` (shared across tabs) and calls `signOut` when it stops, landing on `/`, where `SignedOutNotice` (`src/components/signed-out-notice.tsx`) says why once, through a `sessionStorage` marker. The proxy sends a session that Auth.js has just rejected to `/?reason=expired`, which the same component explains (then drops the query string); a request without any session cookie goes to `/` as well, without a reason. It is mounted in `src/components/providers.tsx` right after the `Toaster`, because sonner drops a toast fired before the `Toaster` has subscribed.
 
 ---
 
@@ -246,7 +246,7 @@ API routes are in `src/app/api/`. Key endpoints:
 
 - **Secrets**: Do not hardcode API keys or credentials.
 - **Validation**: Use Zod to validate all external inputs (user input, file uploads, AI responses).
-- **Auth Proxy**: All API routes (except auth/webhook) require authentication. All page routes (except landing/login) redirect unauthenticated users. Static assets (service worker, icons, fonts) bypass the proxy so signed-out visitors can install the PWA.
+- **Auth Proxy**: All API routes (except auth/webhook) require authentication. All page routes (except the landing and login pages) redirect unauthenticated users to `/`. Static assets (service worker, icons, fonts) bypass the proxy so signed-out visitors can install the PWA.
 - **File Serving**: Audio file serving has path traversal protection and 24h TTL.
 - **Destructive Actions**: Avoid `rm -rf` or history rewriting in git unless explicitly requested.
 

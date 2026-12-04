@@ -110,11 +110,11 @@ describe("proxy", () => {
     expect(cleared(result.setCookie)).toBe(true);
   });
 
-  test("no session cookie at all is a visitor sent to the login page", async () => {
+  test("no session cookie at all is a visitor sent to the landing page, without a reason", async () => {
     const result = await visit("/discuss");
 
     expect(result.status).toBe(307);
-    expect(result.location).toBe(`${BASE}/login`);
+    expect(result.location).toBe(`${BASE}/`);
   });
 
   test("a live session passes through, and is taken off the login page", async () => {
@@ -161,7 +161,7 @@ describe("proxy when Auth.js is misconfigured", () => {
   });
 
   test("signed-out visitors are still kept out", async () => {
-    expect((await visit("/discuss")).location).toBe(`${BASE}/login`);
+    expect((await visit("/discuss")).location).toBe(`${BASE}/`);
     // /api/audio relies on the proxy alone for authentication.
     expect((await visit("/api/audio/x.wav")).status).toBe(401);
     expect((await visit("/api/user/credits")).status).toBe(401);

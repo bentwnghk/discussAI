@@ -29,12 +29,13 @@ export default auth((req) => {
   }
 
   if (!isSignedIn(req) && !isAuthPage && pathname !== "/" && !pathname.startsWith("/listen")) {
-    // A session cookie that NextAuth has just rejected (expired, or ended by a
-    // newer sign-in on another device) sends the user to the landing page, which
-    // says why. No cookie at all is a visitor who simply has to sign in.
+    // Both land on the landing page, where signing in starts: a session cookie
+    // that NextAuth has just rejected (expired, or ended by a newer sign-in on
+    // another device) with a reason, which the page then states, and a request
+    // without any cookie, a visitor who simply has to sign in, without one.
     const sessionCookie = req.cookies.getAll().some((cookie) => SESSION_COOKIE.test(cookie.name));
     return NextResponse.redirect(
-      sessionCookie ? new URL("/?reason=expired", req.url) : new URL("/login", req.url)
+      sessionCookie ? new URL("/?reason=expired", req.url) : new URL("/", req.url)
     );
   }
 
@@ -51,8 +52,8 @@ export const config = {
     // some (e.g. /api/audio) rely on this alone for authentication.
     "/api/:path*",
     // Everything else except static assets. Those have to reach signed-out
-    // visitors too: redirect them to /login and the service worker and app
-    // icons fail to load, so the app can't be installed from the landing page.
+    // visitors too: redirect them and the service worker and app icons fail
+    // to load, so the app can't be installed from the landing page.
     "/((?!_next/static|_next/image|manifest.json|examples|sw\\.js|scripts/|.*\\.(?:png|svg|ico|jpe?g|gif|webp|avif|woff2?|ttf|otf)$).*)",
   ],
 };
