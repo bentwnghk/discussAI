@@ -179,6 +179,7 @@ The project uses **PostgreSQL 16** with **Drizzle ORM**.
 ## AI Integration (Vercel AI SDK)
 
 - **SDK**: `ai` + `@ai-sdk/openai` — uses `generateObject()` with Zod schemas for structured output.
+- **Schemas sent to a model**: the schema goes out as a strict `json_schema`, and OpenAI (so `gpt-5.1`) rejects the whole request when one object key is missing from `required`, which is what `.optional()` and `.default()` produce. A key a model may leave out is `z.preprocess((value) => value ?? null, z.string().nullable())`: required and nullable on the wire, `null` when absent. `src/lib/ai/dialogue-generator.test.ts` checks every schema on the wire.
 - **Models**: Two configurable modes via env vars:
   - `OPENAI_MODEL_NORMAL`: Lighter/cheaper model for standard discussions.
   - `OPENAI_MODEL_DEEP`: Reasoning model for deeper analysis.

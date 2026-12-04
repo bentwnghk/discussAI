@@ -35,11 +35,16 @@ export const learningNotesSchema = z.object({
 
 export const dialogueSchema = z.object({
   scratchpad: z.string(),
+  // The schema goes out as a strict json_schema, and OpenAI (gpt-5.1) refuses
+  // the whole request when a key is missing from "required", which is what
+  // .optional() and .default() turn it into. So "topic" is required and
+  // nullable on the wire, while a model that goes by the prompt instead of the
+  // schema can still leave it out: the key then reads as null rather than
+  // failing validation, and the session keeps its default title.
   topic: z
-    .string()
-    .optional()
+    .preprocess((value) => value ?? null, z.string().nullable())
     .describe(
-      "The discussion topic stated in one short sentence of plain English, extracted from the input material."
+      "The discussion topic stated in one short sentence of plain English, extracted from the input material. null only when the input states no topic."
     ),
   dialogue: z.array(dialogueItemSchema).min(4),
   learning_notes: learningNotesSchema,
