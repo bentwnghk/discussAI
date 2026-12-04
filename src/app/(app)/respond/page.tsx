@@ -622,7 +622,7 @@ export default function RespondPage() {
             </div>
 
             <div>
-              <Label className="mb-2 block">Question 問題</Label>
+              <Label className="mb-2 block">Question 個人回應問題</Label>
               <RadioGroup
                 value={inputMethod}
                 onValueChange={(v) => setInputMethod(v as InputMethod)}
@@ -634,7 +634,7 @@ export default function RespondPage() {
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Enter Topic" id="text" />
-                  <Label htmlFor="text">Enter Question 輸入問題</Label>
+                  <Label htmlFor="text">Enter Question 輸入個人回應問題</Label>
                 </div>
               </RadioGroup>
             </div>
