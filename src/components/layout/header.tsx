@@ -79,7 +79,10 @@ export function Header() {
                 <div className="flex items-center gap-2 px-2 py-1.5 text-sm font-medium">
                   <span className="truncate">{session.user.name}</span>
                   {session.user.isSpecialAccess && (
-                    <Badge variant="secondary" className="shrink-0 gap-1">
+                    <Badge
+                      variant="secondary"
+                      className="shrink-0 gap-1 border-amber-300/60 bg-amber-100 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300"
+                    >
                       <Sparkles data-icon="inline-start" />
                       Privileged
                     </Badge>
