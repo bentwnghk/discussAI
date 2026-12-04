@@ -302,7 +302,7 @@ export function HistoryList({
                       <Link href={`/history/${item.id}`}>
                         <Button variant="outline" size="sm">
                           <Eye className="mr-2 h-4 w-4" />
-                          Load
+                          Load 載入
                         </Button>
                       </Link>
                       <Button

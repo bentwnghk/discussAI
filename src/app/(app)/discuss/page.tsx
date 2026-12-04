@@ -512,7 +512,7 @@ export default function DiscussPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Users className="size-6" /> Group Discussion
+              <Users className="size-6" /> Group Discussion 小組討論
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -527,12 +527,16 @@ export default function DiscussPage() {
             ) : (
             <>
             <div>
-              <Label className="mb-2 block">How would you like to work?</Label>
+              <Label className="mb-2 block">
+                How would you like to work?
+                <br />
+                你想用哪種方式進行？
+              </Label>
               <ModeToggle value={thinkingMode} onChange={setThinkingMode} disabled={isGenerating || isPreparingWizard} />
             </div>
 
             <div>
-              <Label className="mb-2 block">Topic</Label>
+              <Label className="mb-2 block">Topic 討論題目</Label>
               <RadioGroup
                 value={inputMethod}
                 onValueChange={(v) => setInputMethod(v as InputMethod)}
@@ -540,11 +544,11 @@ export default function DiscussPage() {
               >
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Upload Files" id="upload" />
-                  <Label htmlFor="upload">Upload Files</Label>
+                  <Label htmlFor="upload">Upload Files 上載檔案</Label>
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Enter Topic" id="text" />
-                  <Label htmlFor="text">Enter Topic</Label>
+                  <Label htmlFor="text">Enter Topic 輸入討論題目</Label>
                 </div>
               </RadioGroup>
             </div>
@@ -561,7 +565,7 @@ export default function DiscussPage() {
             )}
 
             <div>
-              <Label className="mb-2 block">Depth of Discussion</Label>
+              <Label className="mb-2 block">Depth of Discussion 討論深度</Label>
               <RadioGroup
                 value={dialogueMode}
                 onValueChange={(v) => setDialogueMode(v as DialogueMode)}
@@ -569,14 +573,14 @@ export default function DiscussPage() {
               >
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Normal" id="normal" />
-                  <Label htmlFor="normal">Normal</Label>
+                  <Label htmlFor="normal">Normal 正常</Label>
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Deeper" id="deeper" />
                   <Label htmlFor="deeper">
-                    Deeper
+                    Deeper 更深入
                     <span className="text-xs text-muted-foreground ml-1">
-                      (More ideas & elaboration)
+                      (More ideas & elaboration 更多意見與闡述)
                     </span>
                   </Label>
                 </div>
@@ -596,12 +600,12 @@ export default function DiscussPage() {
               ) : thinkingMode === "guided" ? (
                 <>
                   <Sparkles className="mr-2 h-4 w-4" />
-                  Start Guided Thinking
+                  Start Guided Thinking 開始引導思考
                 </>
               ) : (
                 <>
                   <Sparkles className="mr-2 h-4 w-4" />
-                  Generate Discussion
+                  Generate Discussion 生成討論
                 </>
               )}
             </Button>
@@ -680,7 +684,7 @@ export default function DiscussPage() {
             disabled={isGenerating || isPreparingWizard || wizardData !== null}
           >
             <History className="mr-2 h-4 w-4" />
-            View History
+            View History 查看紀錄
           </Button>
         </div>
       </div>

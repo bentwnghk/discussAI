@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,14 +33,31 @@ interface ModeToggleProps {
 }
 
 export function ModeToggle({ value, onChange, disabled }: ModeToggleProps) {
-  const options: { value: ThinkingMode; title: string; desc: string; icon: string }[] = [
+  const options: { value: ThinkingMode; title: string; desc: ReactNode; icon: string }[] = [
     {
       value: "guided",
-      title: "Guided mode",
-      desc: "Share your own ideas first, then AI helps you grow them",
+      title: "Guided mode 引導模式",
+      desc: (
+        <>
+          Share your own ideas first, then AI helps you grow them
+          <br />
+          先分享你自己的想法，AI 再幫你發展
+        </>
+      ),
       icon: "🌱",
     },
-    { value: "quick", title: "Quick mode", desc: "AI writes it all for you right away", icon: "⚡" },
+    {
+      value: "quick",
+      title: "Quick mode 快速模式",
+      desc: (
+        <>
+          AI writes it all for you right away
+          <br />
+          AI 即時為你寫好全部內容
+        </>
+      ),
+      icon: "⚡",
+    },
   ];
   return (
     <div role="radiogroup" aria-label="Mode" className="grid gap-3 sm:grid-cols-2">
@@ -224,9 +241,9 @@ export function GuidedWizard({
           size="sm"
           onClick={onCancel}
           disabled={isGenerating}
-          aria-label="Leave guided mode"
+          aria-label="Leave guided mode 退出引導模式"
         >
-          <X className="mr-1 h-4 w-4" /> Exit
+          <X className="mr-1 h-4 w-4" /> Exit 離開
         </Button>
       </div>
 
@@ -281,6 +298,8 @@ export function GuidedWizard({
               <p className="text-xs text-muted-foreground">
                 Take a photo of your handwritten notes and we&apos;ll type them up for you. You can
                 still edit them afterwards.
+                <br />
+                為手寫筆記拍照，我們會幫你打成文字，之後你仍可編輯。
               </p>
               <input
                 ref={uploadInputRef}

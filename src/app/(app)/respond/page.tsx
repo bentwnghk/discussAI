@@ -596,7 +596,7 @@ export default function RespondPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <User className="size-6" /> Individual Response
+              <User className="size-6" /> Individual Response 個人回應
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -613,12 +613,16 @@ export default function RespondPage() {
             ) : (
             <>
             <div>
-              <Label className="mb-2 block">How would you like to work?</Label>
+              <Label className="mb-2 block">
+                How would you like to work?
+                <br />
+                你想用哪種方式進行？
+              </Label>
               <ModeToggle value={thinkingMode} onChange={setThinkingMode} disabled={isBusy} />
             </div>
 
             <div>
-              <Label className="mb-2 block">Question</Label>
+              <Label className="mb-2 block">Question 問題</Label>
               <RadioGroup
                 value={inputMethod}
                 onValueChange={(v) => setInputMethod(v as InputMethod)}
@@ -626,11 +630,11 @@ export default function RespondPage() {
               >
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Upload Files" id="upload" />
-                  <Label htmlFor="upload">Upload Files</Label>
+                  <Label htmlFor="upload">Upload Files 上載檔案</Label>
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Enter Topic" id="text" />
-                  <Label htmlFor="text">Enter Question</Label>
+                  <Label htmlFor="text">Enter Question 輸入問題</Label>
                 </div>
               </RadioGroup>
             </div>
@@ -647,7 +651,7 @@ export default function RespondPage() {
             )}
 
             <div>
-              <Label className="mb-2 block">Voice</Label>
+              <Label className="mb-2 block">Voice 聲音</Label>
               <RadioGroup
                 value={selectedVoice}
                 onValueChange={(v) => setSelectedVoice(v as VoiceOption)}
@@ -663,7 +667,7 @@ export default function RespondPage() {
             </div>
 
             <div>
-              <Label className="mb-2 block">Depth of Response</Label>
+              <Label className="mb-2 block">Depth of Response 回應深度</Label>
               <RadioGroup
                 value={responseMode}
                 onValueChange={(v) => setResponseMode(v as DialogueMode)}
@@ -671,14 +675,14 @@ export default function RespondPage() {
               >
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Normal" id="normal" />
-                  <Label htmlFor="normal">Normal</Label>
+                  <Label htmlFor="normal">Normal 正常</Label>
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="Deeper" id="deeper" />
                   <Label htmlFor="deeper">
-                    Deeper
+                    Deeper 更深入
                     <span className="text-xs text-muted-foreground ml-1">
-                      (More ideas &amp; elaboration)
+                      (More ideas &amp; elaboration 更多意見與闡述)
                     </span>
                   </Label>
                 </div>
@@ -699,7 +703,7 @@ export default function RespondPage() {
               ) : (
                 <>
                   <Sparkles className="mr-2 h-4 w-4" />
-                  {thinkingMode === "guided" ? "Start Guided Thinking" : "Generate Response"}
+                  {thinkingMode === "guided" ? "Start Guided Thinking 開始引導思考" : "Generate Response 生成回應"}
                 </>
               )}
             </Button>
@@ -779,7 +783,7 @@ export default function RespondPage() {
             disabled={isBusy || wizardData !== null}
           >
             <History className="mr-2 h-4 w-4" />
-            View History
+            View History 查看紀錄
           </Button>
         </div>
       </div>
@@ -812,7 +816,7 @@ export default function RespondPage() {
             </Button>
             <Button onClick={handleQuestionConfirm} disabled={!selectedQuestion}>
               <Sparkles className="mr-2 h-4 w-4" />
-              Generate Response
+              Generate Response 生成回應
             </Button>
           </div>
         </DialogContent>

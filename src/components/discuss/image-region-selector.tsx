@@ -50,7 +50,11 @@ export function ImageRegionSelector({ src, onConfirm, onCancel }: ImageRegionSel
 
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium">✂️ Drag on the photo to choose the part to type up</p>
+      <p className="text-sm font-medium">
+        ✂️ Drag on the photo to choose the part to type up
+        <br />
+        在照片上拖曳，選擇要打成文字的部分
+      </p>
       <div
         ref={boxRef}
         className="relative mx-auto w-fit max-w-full touch-none select-none overflow-hidden rounded-md border"
@@ -81,7 +85,7 @@ export function ImageRegionSelector({ src, onConfirm, onCancel }: ImageRegionSel
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" disabled={!rect} onClick={() => onConfirm(rect)}>
-          <Crop className="mr-1.5 h-4 w-4" /> Type up selection
+          <Crop className="mr-1.5 h-4 w-4" /> Type up selection 輸入所選部分
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={() => onConfirm(null)}>
           <Check className="mr-1.5 h-4 w-4" /> Use whole photo

@@ -124,9 +124,11 @@ export function FileUpload({ files, onFilesChange }: FileUploadProps) {
             <div className="text-4xl">📸</div>
             <p className="text-sm text-muted-foreground">
               Drag &amp; drop or paste a file here, or click to browse
+              <br />
+              拖放或貼上檔案到此處，或點擊瀏覽
             </p>
             <p className="text-xs text-muted-foreground">
-              Supports JPG, JPEG, PNG, PDF, DOCX
+              Supports 支援 JPG, JPEG, PNG, PDF, DOCX
             </p>
           </div>
         </Card>
