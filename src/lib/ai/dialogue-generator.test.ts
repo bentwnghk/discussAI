@@ -43,7 +43,10 @@ const RESPONSE = {
   learning_notes: NOTES,
 };
 
-/** What the provider answers, one chat completion per call, in order. */
+/** What the provider answers, one chat completion per call, in order.
+ *  A bare string stands in for a completion truncated mid-JSON: the model ran
+ *  out of output tokens (finish_reason "length") and the content is raw text.
+ */
 const replies: unknown[] = [];
 /** The request bodies the SDK sent, in the same order. */
 let requests: Json[] = [];
@@ -62,6 +65,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       requests.push(JSON.parse(String(init?.body)) as Json);
+      const reply = replies.shift();
       return new Response(
         JSON.stringify({
           id: "chatcmpl-test",
@@ -73,9 +77,10 @@ beforeEach(() => {
               index: 0,
               message: {
                 role: "assistant",
-                content: JSON.stringify(replies.shift()),
+                content:
+                  typeof reply === "string" ? reply : JSON.stringify(reply),
               },
-              finish_reason: "stop",
+              finish_reason: typeof reply === "string" ? "length" : "stop",
               logprobs: null,
             },
           ],
@@ -184,5 +189,32 @@ describe("generateDialogue", () => {
     await expect(generateDialogue("text", "Normal")).resolves.toMatchObject({
       topic: null,
     });
+  });
+
+  // A thinking model (gemini thinks by default) spends its hidden reasoning
+  // tokens from the same output budget and can run out partway through the
+  // JSON. The API call itself succeeds, so maxRetries never fires and the
+  // repair helper cannot restore the missing tail.
+  test("retries an answer truncated mid-JSON with a doubled output budget", async () => {
+    replies.push('{"scratchpad":"Plan","topic":"T","dialogue":[{"text":" cut');
+    replies.push(DIALOGUE);
+
+    await expect(generateDialogue("text", "Normal")).resolves.toMatchObject({
+      topic: "Whether school uniforms should be abolished",
+    });
+    // gemini-3-flash counts as a thinking model: 16000 up front, then doubled.
+    expect(requests).toHaveLength(2);
+    expect(requests[0].max_tokens).toBe(16000);
+    expect(requests[1].max_tokens).toBe(32000);
+  });
+
+  test("rethrows a short error when the retried answer truncates again", async () => {
+    const truncated = '{"scratchpad":"Plan","topic":"T","dialogue":[{"text":" cut';
+    replies.push(truncated, truncated);
+
+    await expect(generateDialogue("text", "Normal")).rejects.toThrow(
+      "The AI response was cut off before it finished. Please try again."
+    );
+    expect(requests).toHaveLength(2);
   });
 });
