@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { generateDocx } from "@/lib/export/docx-generator";
+import { filenamePart } from "@/lib/utils";
 import type { DialogueItem, LearningNotes } from "@/types";
 
 export async function POST(req: NextRequest) {
@@ -33,8 +34,10 @@ export async function POST(req: NextRequest) {
 
     const buffer = await generateDocx(transcript, learningNotes, title, extractedText, accessCode, origin, sessionType);
 
-    const timestamp = new Date().toLocaleString("en-HK", { timeZone: "Asia/Hong_Kong" }).replace(/[/:, ]/g, "-");
-    const filename = `Mr.NG-DiscussAI-notes-${timestamp}.docx`;
+    const titlePart = filenamePart(title ?? "");
+    const filename = titlePart
+      ? `Mr.NG-DiscussAI-${titlePart}-notes.docx`
+      : "Mr.NG-DiscussAI-notes.docx";
 
     return new NextResponse(new Uint8Array(buffer), {
       headers: {

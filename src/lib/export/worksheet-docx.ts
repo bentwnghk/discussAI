@@ -680,7 +680,7 @@ export async function generateWorksheetDocx(options: WorksheetDocxOptions): Prom
     new Paragraph({
       spacing: { after: 80 },
       children: [
-        run("Listening & Speaking Practice 聆聽及說話練習", { size: 21, color: MUTED }),
+        run("Consolidation Practice 鞏固練習", { size: 21, color: MUTED }),
         run(`   |   ${LEVEL_LABEL[level]}`, { size: 21, color: MUTED }),
       ],
     }),
@@ -703,7 +703,7 @@ export async function generateWorksheetDocx(options: WorksheetDocxOptions): Prom
   ];
 
   const doc = new Document({
-    creator: "Mr.NG DiscussAI",
+    creator: "Mr.🆖 DiscussAI",
     title: `${title} – ${answers ? "Teacher copy" : "Worksheet"}`,
     styles: { default: { document: { run: { font: FONT, size: 22, color: INK } } } },
     sections: [
@@ -720,7 +720,7 @@ export async function generateWorksheetDocx(options: WorksheetDocxOptions): Prom
               new Paragraph({
                 tabStops: [{ type: TabStopType.RIGHT, position: CONTENT_WIDTH }],
                 children: [
-                  run("Mr.NG DiscussAI", { size: 16, color: MUTED }),
+                  run("Mr.🆖 DiscussAI", { size: 16, color: MUTED }),
                   run("\t" + (answers ? "Teacher copy 教師版" : "Student worksheet 學生工作紙"), {
                     size: 16,
                     color: answers ? ANSWER : MUTED,

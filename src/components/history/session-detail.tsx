@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { WorksheetCard } from "@/components/history/worksheet-card";
 import { AdjustableContent, type ActiveContent } from "@/components/discuss/adjustable-content";
-import { formatCredits } from "@/lib/utils";
+import { filenamePart, formatCredits } from "@/lib/utils";
 import type { SessionDetail as SessionDetailData } from "@/types";
 import { FileText, ArrowLeft } from "lucide-react";
 
@@ -72,21 +72,13 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
     };
   }, [sessionId]);
 
-  // Used as download file names only, so they are never rendered.
-  const downloadStamp = session
-    ? new Date(session.createdAt)
-        .toLocaleString("en-HK", { timeZone: "Asia/Hong_Kong" })
-        .replace(/[/:, ]/g, "-")
-    : null;
-  const audioDownloadBase = downloadStamp
-    ? `Mr.NG-DiscussAI-audio-${downloadStamp}`
-    : undefined;
-  const worksheetDownloadBase = downloadStamp
-    ? `Mr.NG-DiscussAI-${downloadStamp}`
-    : "Mr.NG-DiscussAI";
-  const docxDownloadName = downloadStamp
-    ? `Mr.NG-DiscussAI-notes-${downloadStamp}.docx`
-    : undefined;
+  // Download file names, built from the session title so they are readable.
+  // Never rendered.
+  const titlePart = session ? filenamePart(session.title) : "";
+  const baseName = titlePart ? `Mr.NG-DiscussAI-${titlePart}` : "Mr.NG-DiscussAI";
+  const audioDownloadBase = session ? `${baseName}-audio` : undefined;
+  const worksheetDownloadBase = baseName;
+  const docxDownloadName = session ? `${baseName}-notes.docx` : undefined;
 
   const handleExportDocx = useCallback(async () => {
     if (!session) return;

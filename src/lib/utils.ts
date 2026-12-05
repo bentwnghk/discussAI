@@ -9,3 +9,17 @@ export function formatCredits(value: number): string {
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
+
+/**
+ * Turns a free-form title into a safe part of a download file name:
+ * strips what filesystems reject and keeps the result short.
+ */
+export function filenamePart(title: string): string {
+  return title
+    .replace(/[\\/:*?"<>|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60)
+    .trim()
+    .replace(/[. ]+$/, "");
+}
