@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   ContentLevel,
   DialogueItem,
@@ -206,7 +207,7 @@ function buildSentence(
       blanks: pickBlankIndexes(english, draft.blankWords, { min: 2, max: 4 }),
     };
   }
-  return { kind: "scramble", english, chinese, scrambled: scrambleSentence(english, seedKey) };
+  return { kind: "scramble", english, chinese, scrambled: scrambleSentence(english, `${seedKey}:${english}`) };
 }
 
 /**
@@ -219,6 +220,9 @@ export function buildWorksheet(
   draft: WorksheetDraft,
   level: ContentLevel
 ): Worksheet {
+  // The shuffles are stored with the worksheet, so a fresh random seed per
+  // worksheet is safe; a fixed one would repeat the same answer pattern.
+  const seed = randomUUID();
   const blanks = items.map((item, i) => pickBlankIndexes(item.text, draft.blanks[i] ?? []));
 
   const prompts: WorksheetPrompt[] = [];
@@ -227,7 +231,7 @@ export function buildWorksheet(
     prompt.ideas.slice(0, 3).forEach((idea, ii) => {
       const sentences = idea.sentences
         .slice(0, 3)
-        .map((s, si) => buildSentence(s, `${level}:${pi}:${ii}:${si}`))
+        .map((s, si) => buildSentence(s, `${seed}:${pi}:${ii}:${si}`))
         .filter((s): s is WorksheetSentence => s !== null);
       if (sentences.length > 0) ideas.push({ sentences });
     });
@@ -256,7 +260,7 @@ export function buildWorksheet(
     createdAt: new Date().toISOString(),
     blanks,
     prompts,
-    matching: { pairs, order: shuffledOrder(pairs.length, `${level}:matching`) },
+    matching: { pairs, order: shuffledOrder(pairs.length, `${seed}:matching`) },
   };
 }
 

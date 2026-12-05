@@ -112,6 +112,23 @@ describe("buildWorksheet", () => {
     order.forEach((pair, row) => expect(pair).not.toBe(row));
   });
 
+  test("does not repeat the same answer pattern from one worksheet to the next", () => {
+    const draft: WorksheetDraft = {
+      ...DRAFT,
+      matching: Array.from({ length: 8 }, (_, i) => ({
+        strategy: `Strategy ${i}`,
+        example: `Example ${i}`,
+        speaker: "Candidate A",
+      })),
+    };
+    const patterns = new Set(
+      Array.from({ length: 10 }, () =>
+        buildWorksheet(ITEMS, draft, "original").matching.order.join(",")
+      )
+    );
+    expect(patterns.size).toBeGreaterThan(5);
+  });
+
   test("fails when there is nothing to build exercises from", () => {
     expect(() => buildWorksheet(ITEMS, { ...DRAFT, matching: [] }, "original")).toThrow();
   });
