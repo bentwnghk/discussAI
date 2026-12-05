@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { WorksheetCard } from "@/components/history/worksheet-card";
 import { AdjustableContent, type ActiveContent } from "@/components/discuss/adjustable-content";
 import { formatCredits } from "@/lib/utils";
 import type { SessionDetail as SessionDetailData } from "@/types";
@@ -80,6 +81,9 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
   const audioDownloadBase = downloadStamp
     ? `Mr.NG-DiscussAI-audio-${downloadStamp}`
     : undefined;
+  const worksheetDownloadBase = downloadStamp
+    ? `Mr.NG-DiscussAI-${downloadStamp}`
+    : "Mr.NG-DiscussAI";
   const docxDownloadName = downloadStamp
     ? `Mr.NG-DiscussAI-notes-${downloadStamp}.docx`
     : undefined;
@@ -232,6 +236,31 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
             )
           }
         />
+
+        {activeContent && (
+          <WorksheetCard
+            sessionId={session.id}
+            sessionType={session.sessionType}
+            level={activeContent.level}
+            worksheets={session.worksheets}
+            downloadBase={worksheetDownloadBase}
+            onGenerated={({ worksheets, adjustmentsCreditsUsed }) =>
+              setSession((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      worksheets,
+                      adjustmentsCreditsUsed,
+                      totalCreditsUsed:
+                        Math.round(
+                          (prev.generationCost + adjustmentsCreditsUsed + prev.playbackCreditsUsed) * 10
+                        ) / 10,
+                    }
+                  : prev
+              )
+            }
+          />
+        )}
       </div>
     </div>
   );

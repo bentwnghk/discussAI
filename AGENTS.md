@@ -80,7 +80,7 @@ src/
 │   ├── utils.ts                # cn() utility (clsx + tailwind-merge)
 │   ├── pdf-client.ts           # Client-side PDF processing (pdfjs-dist + canvas)
 │   ├── ai/
-│   │   ├── dialogue-generator.ts # AI dialogue generation (Vercel AI SDK)
+│   │   ├── dialogue-generator.ts # AI dialogue generation (Vercel AI SDK), incl. generateWorksheet
 │   │   ├── prompts.ts          # System/user prompts for HKDSE discussion simulation
 │   │   └── schemas.ts          # Zod schemas for dialogue output validation
 │   ├── db/
@@ -90,7 +90,11 @@ src/
 │   │   ├── user-api-key.ts     # User API key CRUD
 │   │   └── user-sessions.ts    # Session rows behind MAX_CONCURRENT_SESSIONS
 │   ├── export/
-│   │   └── docx-generator.ts   # DOCX generation (transcript + learning notes)
+│   │   ├── docx-generator.ts   # DOCX generation (transcript + learning notes)
+│   │   └── worksheet-docx.ts   # Worksheet DOCX (student + teacher copy)
+│   ├── worksheet/
+│   │   ├── build.ts            # Validates the AI's worksheet draft (blank positions, scrambles, matching order)
+│   │   └── version.ts          # Transcript/notes/worksheet of one content level of a saved session
 │   ├── file-processing/
 │   │   ├── index.ts            # File type router (PDF, DOCX, images)
 │   │   ├── pdf.ts              # Server-side PDF text extraction (pdf-parse)
@@ -194,6 +198,7 @@ The project uses **PostgreSQL 16** with **Drizzle ORM**.
 
 - **Credits**: Users receive `WELCOME_CREDITS` (default 20) on first sign-in. Each generation costs `GENERATION_COST` (default 10) credits.
 - **Listen-aloud**: Each play click in the study notes (Language table English/Usage Example cells, Communication Strategies examples) calls `/api/tts` with `charge: true` and costs `TTS_PLAYBACK_COST` (default 0.2) credits, spoken in `TTS_PLAYBACK_VOICE` (default: first `TTS_VOICES` entry), refunded if TTS fails. Credit columns are `numeric(12,1)` to allow fractions.
+- **Worksheets**: `WorksheetCard` on the history detail page creates one worksheet per content level (stored in `discussion_sessions.worksheets`, keyed by level) for `WORKSHEET_COST` credits (default 5; `WORKSHEET_RESPONSE_COST`, default 2), refunded if generation fails and added to `adjustmentsCreditsUsed`. One AI call holds the answers for all three exercises (fill in the blanks, word scramble/translation, matching); which exercises go in the Word file is chosen when downloading, and downloading is free. The model only suggests words: `src/lib/worksheet/build.ts` checks them against the transcript and stores token indexes, so the blanks always match the text.
 - **Own API Key**: Users can bring their own OpenAI API key to bypass credit charges.
 - **Monthly Credits**: Users whose email/domain is listed in `SPECIAL_ACCESS_EMAILS` get `SPECIAL_MONTHLY_CREDITS` at the start of each month (Hong Kong time). Tracked as a separate pool (`credits.monthlyBalance`/`monthlyPeriod`) that is spent before `balance` and discarded (never carried over) when the month changes. Rollover is lazy and idempotent (`syncMonthlyCredits` on sign-in, plus inside `getCreditSummary`/`deductCredits`), so no cron is required. Transactions record the monthly portion (`credit_transactions.monthlyAmount`/`monthlyPeriod`); pass the generation's transaction id to `refundCredits` so credits return to the pool they came from. Grant/expiry rows (`monthly_grant`/`monthly_reset`) are listed in the Purchase History tab on `/credits` (via `/api/user/purchases`).
 - **Payment**: Stripe Checkout (one-time payments) in HKD, supporting card, Alipay, and WeChat Pay.
@@ -223,6 +228,8 @@ API routes are in `src/app/api/`. Key endpoints:
 | `/api/stripe/webhook` | POST | Stripe webhook handler |
 | `/api/credits/refund` | POST | Refund credits |
 | `/api/export/docx` | POST | Generate and download DOCX |
+| `/api/worksheet` | GET/POST | Worksheet cost / generate and store a worksheet for one level (`original`/`simpler`/`advanced`) |
+| `/api/worksheet/docx` | POST | Download a stored worksheet as Word (chosen exercises; `copy`: `student` or `teacher`) |
 | `/api/user/api-key` | GET/PUT | Manage user's own API key |
 | `/api/user/credits` | GET | Get credit balance |
 | `/api/user/purchases` | GET | Get purchase history |

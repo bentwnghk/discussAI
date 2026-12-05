@@ -39,6 +39,17 @@ export function getAdjustCost(sessionType: "discussion" | "response") {
   return sessionType === "response" ? RESPONSE_COST : GENERATION_COST;
 }
 
+export function getWorksheetCost(sessionType: "discussion" | "response") {
+  const override = parseInt(
+    (sessionType === "response"
+      ? process.env.WORKSHEET_RESPONSE_COST
+      : process.env.WORKSHEET_COST) || "",
+    10
+  );
+  if (Number.isFinite(override) && override >= 0) return override;
+  return sessionType === "response" ? 2 : 5;
+}
+
 export function getWelcomeCredits() {
   return WELCOME_CREDITS;
 }

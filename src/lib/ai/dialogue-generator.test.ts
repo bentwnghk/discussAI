@@ -5,6 +5,7 @@ import {
   generateDialogue,
   generateIndividualResponse,
   generateWizardPrompts,
+  generateWorksheet,
 } from "@/lib/ai/dialogue-generator";
 import type { DialogueItem, LearningNotes, Speaker } from "@/types";
 
@@ -41,6 +42,31 @@ const RESPONSE = {
     { text: "Uniforms cost less.", speaker: "Speaker" },
   ],
   learning_notes: NOTES,
+};
+
+const WORKSHEET = {
+  blanks: [{ turn: 1, words: ["turn"] }],
+  prompts: [
+    {
+      prompt: "Why?",
+      ideas: [
+        {
+          sentences: [
+            {
+              kind: "scramble",
+              english: "Uniforms cost less than fashion.",
+              chinese: "校服比時裝便宜。",
+              blankWords: [],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  matching: [
+    { strategy: "Agreeing (同意)", example: "A turn", speaker: "Candidate A" },
+    { strategy: "Asking (提問)", example: "A turn", speaker: "Candidate B" },
+  ],
 };
 
 /** What the provider answers, one chat completion per call, in order.
@@ -142,7 +168,8 @@ describe("schemas sent to the provider", () => {
         topic: "School uniforms",
         context: "Context",
         prompts: [{ prompt: "Why?", hints: ["cost"] }],
-      }
+      },
+      WORKSHEET
     );
 
     await generateDialogue("text", "Deeper");
@@ -157,9 +184,16 @@ describe("schemas sent to the provider", () => {
     });
     await extractQuestions("text");
     await generateWizardPrompts("discussion", "text", undefined);
+    await generateWorksheet({
+      level: "original",
+      sessionType: "discussion",
+      mode: "Deeper",
+      items: TURNS,
+      notes: NOTES,
+    });
 
     // The first request is the one this bug was reported on.
-    expect(requests).toHaveLength(6);
+    expect(requests).toHaveLength(7);
     expect(requests[0].model).toBe("gpt-5.1");
 
     const optional = requests.flatMap((_request, index) =>

@@ -45,6 +45,50 @@ export interface AdjustedVersion {
 
 export type AdjustedVersions = Partial<Record<AdjustLevel, AdjustedVersion>>;
 
+export type WorksheetExercise = "blanks" | "scramble" | "matching";
+
+export type WorksheetSentence =
+  | { kind: "scramble"; english: string; chinese: string; scrambled: string[] }
+  | { kind: "translate"; english: string; chinese: string; blanks: number[] };
+
+/** Sentences of one idea for a prompt in the Ideas section. */
+export interface WorksheetIdea {
+  sentences: WorksheetSentence[];
+}
+
+export interface WorksheetPrompt {
+  prompt: string;
+  ideas: WorksheetIdea[];
+}
+
+export interface WorksheetMatch {
+  strategy: string;
+  example: string;
+  speaker: string | null;
+}
+
+/**
+ * A worksheet for one version of a session. Holds the answers for every
+ * exercise: which ones go into the Word file is chosen when downloading.
+ */
+export interface Worksheet {
+  level: ContentLevel;
+  createdAt: string;
+  /** Per transcript turn, the indexes of the words to blank out (see `tokenize`). */
+  blanks: number[][];
+  prompts: WorksheetPrompt[];
+  matching: {
+    pairs: WorksheetMatch[];
+    /** order[row] = index of the pair whose example is printed in that row. */
+    order: number[];
+  };
+}
+
+export type Worksheets = Partial<Record<ContentLevel, Worksheet>>;
+
+/** What the history page needs to know about a stored worksheet. */
+export type WorksheetSummaries = Partial<Record<ContentLevel, { createdAt: string }>>;
+
 export interface AdjustResponse {
   items: DialogueItem[];
   learningNotes: LearningNotes;
@@ -113,6 +157,7 @@ export interface SessionDetail extends SessionSummary {
   audioUrl: string | null;
   ttsVoice: string | null;
   adjustedVersions: AdjustedVersions | null;
+  worksheets: WorksheetSummaries;
   accessCode: string | null;
   /** Cost of the original generation: the recorded cost, or today's default. */
   generationCost: number;

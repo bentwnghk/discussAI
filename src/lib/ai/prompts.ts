@@ -501,3 +501,78 @@ ${question ? `\n<source_material>\n${text}\n</source_material>\n` : ""}
 3. "prompts": return EXACTLY ONE item whose "prompt" is the question copied faithfully.
 4. Write 3 Socratic hints for it following the rules.`;
 }
+
+export const SYSTEM_PROMPT_WORKSHEET = `You are an experienced English teacher in Hong Kong who writes classroom worksheets for secondary students preparing for the HKDSE oral exam. You turn a finished group discussion (or individual response) and its study notes into practice exercises. Every exercise must be answerable from the material given: never add new facts.`;
+
+export function buildWorksheetPrompt(
+  sessionType: SessionType,
+  items: { text: string; speaker: string }[],
+  notes: LearningNotes,
+  taskText?: string | null
+): { system: string; user: string } {
+  const isResponse = sessionType === "response";
+  const script = items
+    .map((item, i) => `${i + 1}. [${item.speaker}] ${item.text}`)
+    .join("\n");
+
+  const shape = `{
+  "blanks": [
+    { "turn": 1, "words": ["word", "word"] }
+  ],
+  "prompts": [
+    {
+      "prompt": "a question prompt of the ${isResponse ? "response" : "discussion"}, in English",
+      "ideas": [
+        {
+          "sentences": [
+            { "kind": "scramble", "english": "a full English sentence", "chinese": "繁體中文翻譯", "blankWords": [] },
+            { "kind": "translate", "english": "a full English sentence", "chinese": "繁體中文翻譯", "blankWords": ["word", "word"] }
+          ]
+        }
+      ]
+    }
+  ],
+  "matching": [
+    { "strategy": "Strategy name in English (中文名稱)", "example": "an example copied word for word from the script", "speaker": "Candidate A" }
+  ]
+}`;
+
+  const user = `${taskText ? `<task>\n${taskText}\n</task>\n\n` : ""}<script type="${isResponse ? "individual response" : "group discussion"}">
+${script}
+</script>
+
+<study_notes>
+${JSON.stringify(notes)}
+</study_notes>
+
+Write the data for three exercises.
+
+EXERCISE 1 - "blanks" (fill in the blanks while listening). The script has ${items.length} turns; give an entry for EVERY turn, in order.
+- Choose the KEY CONTENT WORDS of the discussion: topic nouns, main verbs, descriptive adjectives and the target vocabulary from the study notes. Never choose articles, prepositions, pronouns, auxiliaries or other function words.
+- Copy each word EXACTLY as written in that turn, one word per entry (a phrase such as "climate change" is two entries, "climate" then "change"), in the order they appear. Do not choose the same word twice in a turn.
+- Each turn gets 2 or 3 words, no more.
+- Progressive difficulty: in the first quarter of the turns choose 2 words that are far apart. In the middle, choose 2-3 words. In the last third, 2 or 3 of the words must be CONSECUTIVE in the sentence (for example "reduce" "plastic" "waste"), so the student has to catch a whole stretch of speech. The last turns are the hardest.
+- Every blank must be a word a student can work out from the context or hear clearly.
+
+EXERCISE 2 - "prompts" (word scramble / translation), based on the "ideas" section of the study notes.
+- One entry for each question prompt that the ${isResponse ? "response answers" : "discussion covers"} (as listed in the ideas notes or the task), in the same order.
+- For each prompt, 2 or 3 relevant ideas from the notes, and for each idea 2 or 3 sentences (so one idea reads as a short, connected mini-paragraph).
+- Each sentence is a COMPLETE, natural English sentence taken from or closely based on the script, 8 to 20 words, ending with punctuation, at the same level of English as the script.
+- "chinese" is a natural Traditional Chinese (Hong Kong) translation of that sentence.
+- Mix the two kinds: "scramble" (the student re-orders the words of the sentence; leave blankWords empty) and "translate" (the student reads the Chinese and fills in a few blanks in the English sentence; give 2-4 content words in blankWords, copied exactly from the English sentence). The student never writes a whole English sentence from scratch.
+- Use "scramble" for sentences with a clear word order and "translate" for sentences with useful vocabulary or collocations.
+
+EXERCISE 3 - "matching" (communication strategies and examples).
+- 5 to 8 pairs, one per communication strategy from the study notes (all different strategies).
+- "strategy": the strategy's name as it appears in the notes, English followed by the Chinese name in brackets.
+- "example": ONE sentence or phrase that a candidate actually says in the script, copied WORD FOR WORD from it (never from the notes, never paraphrased). Choose examples that clearly show their strategy and cannot be confused with another one.
+- "speaker": the speaker label of the turn the example comes from.
+- Do not mention the strategy name inside the example text.
+
+Write only these three fields.`;
+
+  return {
+    system: SYSTEM_PROMPT_WORKSHEET + buildJsonOutputRules(shape),
+    user,
+  };
+}

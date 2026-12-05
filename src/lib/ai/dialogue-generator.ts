@@ -1,11 +1,13 @@
 import { NoObjectGeneratedError, generateObject } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
-import { adjustedContentSchema, dialogueSchema, individualResponseSchema, questionExtractionSchema, wizardPromptsSchema } from "./schemas";
-import { buildAdjustPrompt, buildDialoguePrompt, buildIndividualResponsePrompt, QUESTION_EXTRACTION_SYSTEM, buildQuestionExtractionPrompt, WIZARD_PROMPTS_SYSTEM, buildWizardPromptsPrompt } from "./prompts";
+import { adjustedContentSchema, dialogueSchema, worksheetDraftSchema, individualResponseSchema, questionExtractionSchema, wizardPromptsSchema } from "./schemas";
+import { buildWorksheetPrompt, buildAdjustPrompt, buildDialoguePrompt, buildIndividualResponsePrompt, QUESTION_EXTRACTION_SYSTEM, buildQuestionExtractionPrompt, WIZARD_PROMPTS_SYSTEM, buildWizardPromptsPrompt } from "./prompts";
 import { normalizeLearningNotes } from "./notes-formatter";
 import { getFallbackModel } from "./models";
+import { buildWorksheet } from "@/lib/worksheet/build";
 import type {
   AdjustLevel,
+  ContentLevel,
   Dialogue,
   DialogueItem,
   DialogueMode,
@@ -13,6 +15,7 @@ import type {
   SessionType,
   StudentIdea,
   WizardKind,
+  Worksheet,
 } from "@/types";
 
 function getOpenAIClient(apiKey?: string) {
@@ -291,6 +294,59 @@ export async function generateAdjustedContent(
   }));
 
   return { items, learningNotes: normalizeLearningNotes(object.learning_notes) };
+}
+
+export async function generateWorksheet(
+  params: {
+    level: ContentLevel;
+    sessionType: SessionType;
+    mode: DialogueMode;
+    items: DialogueItem[];
+    notes: LearningNotes;
+    taskText?: string | null;
+  },
+  apiKey?: string
+): Promise<Worksheet> {
+  const openai = getOpenAIClient(apiKey);
+  const modelId = getModelId(params.mode);
+  const isReasoning = isReasoningModel(modelId);
+
+  const { system, user } = buildWorksheetPrompt(
+    params.sessionType,
+    params.items,
+    params.notes,
+    params.taskText
+  );
+
+  const { object } = await withLengthRetry(
+    isReasoning ? 16000 : 8000,
+    (maxOutputTokens) =>
+      generateObject({
+        model: openai.chat(modelId),
+        schema: worksheetDraftSchema,
+        system,
+        prompt: user,
+        ...(isReasoning ? {} : { temperature: 0.4 }),
+        maxOutputTokens,
+        maxRetries: 2,
+        providerOptions: getReasoningProviderOptions(),
+        experimental_repairText: repairModelText,
+      })
+  );
+
+  const blanks = params.items.map(
+    (_item, i) => object.blanks.find((entry) => entry.turn === i + 1)?.words ?? []
+  );
+
+  return buildWorksheet(
+    params.items,
+    {
+      blanks,
+      prompts: object.prompts,
+      matching: object.matching,
+    },
+    params.level
+  );
 }
 
 export async function extractQuestions(

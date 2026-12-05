@@ -72,6 +72,7 @@ export const discussionSessions = pgTable("discussion_sessions", {
   audioUrl: text("audioUrl"),
   ttsVoice: varchar("ttsVoice", { length: 100 }),
   adjustedVersions: jsonb("adjustedVersions"),
+  worksheets: jsonb("worksheets"),
   accessCode: varchar("accessCode", { length: 8 }).unique(),
   charactersCount: integer("charactersCount").notNull().default(0),
   ttsCostHKD: real("ttsCostHKD").notNull().default(0),

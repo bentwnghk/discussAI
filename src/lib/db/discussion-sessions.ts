@@ -10,6 +10,8 @@ import type {
   SessionDetail,
   SessionSummary,
   SessionType,
+  Worksheets,
+  WorksheetSummaries,
 } from "@/types";
 
 /**
@@ -63,6 +65,17 @@ export async function listSessionSummaries(
   }));
 }
 
+/** Only the creation times: the worksheets themselves stay on the server. */
+function summarizeWorksheets(worksheets: Worksheets | null): WorksheetSummaries {
+  const summaries: WorksheetSummaries = {};
+  for (const [level, worksheet] of Object.entries(worksheets ?? {})) {
+    if (worksheet) {
+      summaries[level as keyof WorksheetSummaries] = { createdAt: worksheet.createdAt };
+    }
+  }
+  return summaries;
+}
+
 /**
  * One of the user's sessions with its full content, or null when there is no
  * such session for that user. Shared by the session detail page and its API
@@ -113,6 +126,7 @@ export async function getSessionDetail(
     audioUrl: session.audioUrl,
     ttsVoice: session.ttsVoice,
     adjustedVersions: session.adjustedVersions as AdjustedVersions | null,
+    worksheets: summarizeWorksheets(session.worksheets as Worksheets | null),
     accessCode: session.accessCode,
     generationCost,
     totalCreditsUsed:

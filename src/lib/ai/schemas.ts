@@ -128,3 +128,58 @@ export const studentIdeasSchema = z
   )
   .min(1)
   .max(8);
+
+export const worksheetDraftSchema = z.object({
+  blanks: z
+    .array(
+      z.object({
+        turn: z.number().int().describe("1-based number of the transcript turn"),
+        words: z
+          .array(z.string().min(1))
+          .describe(
+            "Words copied exactly from that turn, one word each, in the order they appear"
+          ),
+      })
+    )
+    .min(1),
+  prompts: z
+    .array(
+      z.object({
+        prompt: z.string().min(1),
+        ideas: z
+          .array(
+            z.object({
+              sentences: z
+                .array(
+                  z.object({
+                    kind: z.enum(["scramble", "translate"]),
+                    english: z.string().min(1),
+                    chinese: z.string().min(1),
+                    blankWords: z
+                      .array(z.string())
+                      .describe(
+                        'For "translate": 2-4 content words of the English sentence to blank out. Empty for "scramble".'
+                      ),
+                  })
+                )
+                .min(1)
+                .max(3),
+            })
+          )
+          .min(1)
+          .max(3),
+      })
+    )
+    .min(1)
+    .max(8),
+  matching: z
+    .array(
+      z.object({
+        strategy: z.string().min(1),
+        example: z.string().min(1),
+        speaker: z.string(),
+      })
+    )
+    .min(2)
+    .max(8),
+});
