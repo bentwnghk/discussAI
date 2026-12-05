@@ -187,7 +187,6 @@ describe("schemas sent to the provider", () => {
     await generateWorksheet({
       level: "original",
       sessionType: "discussion",
-      mode: "Deeper",
       items: TURNS,
       notes: NOTES,
     });
@@ -200,6 +199,32 @@ describe("schemas sent to the provider", () => {
       optionalKeys(sentSchema(index), `request ${index}`)
     );
     expect(optional).toEqual([]);
+  });
+});
+
+describe("generateWorksheet", () => {
+  test("uses OPENAI_MODEL_WORKSHEET when set, instead of the dialogue models", async () => {
+    vi.stubEnv("OPENAI_MODEL_WORKSHEET", "worksheet-model");
+    replies.push(WORKSHEET);
+    await generateWorksheet({
+      level: "original",
+      sessionType: "discussion",
+      items: TURNS,
+      notes: NOTES,
+    });
+    expect(requests[0].model).toBe("worksheet-model");
+  });
+
+  test("falls back to FALLBACK_MODEL, ignoring the dialogue models", async () => {
+    vi.stubEnv("FALLBACK_MODEL", "fallback-model");
+    replies.push(WORKSHEET);
+    await generateWorksheet({
+      level: "original",
+      sessionType: "response",
+      items: TURNS,
+      notes: NOTES,
+    });
+    expect(requests[0].model).toBe("fallback-model");
   });
 });
 

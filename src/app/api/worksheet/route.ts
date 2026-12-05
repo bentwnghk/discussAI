@@ -8,7 +8,7 @@ import { getUserApiKey } from "@/lib/db/user-api-key";
 import { deductCredits, getWorksheetCost, refundGeneration } from "@/lib/db/credits";
 import { generateWorksheet } from "@/lib/ai/dialogue-generator";
 import { resolveVersion } from "@/lib/worksheet/version";
-import type { DialogueMode, SessionType, WorksheetSummaries } from "@/types";
+import type { SessionType, WorksheetSummaries } from "@/types";
 
 export const maxDuration = 180;
 
@@ -78,7 +78,6 @@ export async function POST(req: NextRequest) {
       {
         level,
         sessionType,
-        mode: (saved.dialogueMode === "Deeper" ? "Deeper" : "Normal") as DialogueMode,
         items: version.items,
         notes: version.learningNotes,
         taskText: saved.inputText,

@@ -32,6 +32,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY}
       TTS_MODEL: ${TTS_MODEL:-tts-1}
       TTS_VOICES: ${TTS_VOICES:-nova,alloy,fable,echo}
+      # Voice for listen-aloud clicks in the study notes; empty uses the first TTS_VOICES entry
+      TTS_PLAYBACK_VOICE: ${TTS_PLAYBACK_VOICE:-}
       TTS_RESPONSE_FORMAT: ${TTS_RESPONSE_FORMAT:-mp3}
       TTS_PCM_SAMPLE_RATE: ${TTS_PCM_SAMPLE_RATE:-24000}
       TTS_BASE_URL: ${TTS_BASE_URL:-}
@@ -40,10 +42,16 @@ services:
       OPENAI_MODEL_DEEP: ${OPENAI_MODEL_DEEP:-gpt-4.1}
       OPENAI_MODEL_QUESTION_EXTRACTION: ${OPENAI_MODEL_QUESTION_EXTRACTION:-gpt-4.1-mini}
       OPENAI_MODEL_OCR: ${OPENAI_MODEL_OCR:-gpt-5-nano}
+      # Model for worksheet generation; empty falls back to FALLBACK_MODEL
+      OPENAI_MODEL_WORKSHEET: ${OPENAI_MODEL_WORKSHEET:-}
       # Last-resort model when a purpose-specific model env var is unset
       FALLBACK_MODEL: ${FALLBACK_MODEL:-gpt-4.1-mini}
       OPENAI_REASONING_EFFORT: ${OPENAI_REASONING_EFFORT:-none}
       OPENAI_NO_TEMPERATURE_MODELS: ${OPENAI_NO_TEMPERATURE_MODELS:-^claude}
+      # How generateObject requests JSON output: json_schema (default) | auto | json_object | none
+      OPENAI_RESPONSE_FORMAT: ${OPENAI_RESPONSE_FORMAT:-json_schema}
+      # Regex of "always-thinking" models that reject reasoning_effort=none (remapped to low). Empty disables.
+      OPENAI_ALWAYS_THINKING_MODELS: ${OPENAI_ALWAYS_THINKING_MODELS:-^glm-.*x$}
       AUTH_SECRET: ${AUTH_SECRET}
       AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID}
       AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET}
@@ -63,10 +71,20 @@ services:
       STRIPE_PLAN_B_PRICE_HKD: ${STRIPE_PLAN_B_PRICE_HKD:-49}
       WELCOME_CREDITS: ${WELCOME_CREDITS:-20}
       GENERATION_COST: ${GENERATION_COST:-10}
+      # Credits per individual response generation (default 2)
+      RESPONSE_COST: ${RESPONSE_COST:-2}
+      # Credits per listen-aloud click in the study notes (default 0.2; users with their own API key are not charged)
+      TTS_PLAYBACK_COST: ${TTS_PLAYBACK_COST:-0.2}
       # Comma-separated email addresses and/or domains whose users receive
       # SPECIAL_MONTHLY_CREDITS at the start of every month (reset monthly).
       SPECIAL_ACCESS_EMAILS: ${SPECIAL_ACCESS_EMAILS:-}
       SPECIAL_MONTHLY_CREDITS: ${SPECIAL_MONTHLY_CREDITS:-0}
+      # Credits per level adjustment; empty defaults to GENERATION_COST / RESPONSE_COST
+      ADJUST_COST: ${ADJUST_COST:-}
+      ADJUST_RESPONSE_COST: ${ADJUST_RESPONSE_COST:-}
+      # Credits per worksheet; empty defaults to 5 for discussions / 2 for individual responses
+      WORKSHEET_COST: ${WORKSHEET_COST:-}
+      WORKSHEET_RESPONSE_COST: ${WORKSHEET_RESPONSE_COST:-}
       AUDIO_TTL_DAYS: ${AUDIO_TTL_DAYS:-365}
       CRON_SECRET: ${CRON_SECRET}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}

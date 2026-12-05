@@ -300,7 +300,6 @@ export async function generateWorksheet(
   params: {
     level: ContentLevel;
     sessionType: SessionType;
-    mode: DialogueMode;
     items: DialogueItem[];
     notes: LearningNotes;
     taskText?: string | null;
@@ -308,7 +307,7 @@ export async function generateWorksheet(
   apiKey?: string
 ): Promise<Worksheet> {
   const openai = getOpenAIClient(apiKey);
-  const modelId = getModelId(params.mode);
+  const modelId = process.env.OPENAI_MODEL_WORKSHEET || getFallbackModel();
   const isReasoning = isReasoningModel(modelId);
 
   const { system, user } = buildWorksheetPrompt(
