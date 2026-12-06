@@ -1,12 +1,13 @@
 import { db } from "@/lib/db";
-import { discussionSessions } from "@/lib/db/schema";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { discussionSessions, users } from "@/lib/db/schema";
+import { eq, and, desc, isNotNull, sql } from "drizzle-orm";
 import { getGenerationCost, getResponseCost } from "@/lib/db/credits";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
 import type {
   AdjustedVersions,
   DialogueItem,
   LearningNotes,
+  PracticeReportSource,
   SessionDetail,
   SessionSummary,
   SessionType,
@@ -87,6 +88,30 @@ export async function attributePracticeSpend(
     )
     .returning({ practiceCreditsUsed: discussionSessions.practiceCreditsUsed });
   return row?.practiceCreditsUsed ?? null;
+}
+
+/**
+ * Every session that has a worksheet, with who owns it: what the admin practice
+ * report is built from. The large text and JSON columns stay in the database,
+ * as in the history list; `worksheets` is read whole because the scores, XP
+ * and paused runs sit inside it.
+ */
+export async function listSessionsWithWorksheets(): Promise<PracticeReportSource[]> {
+  return db
+    .select({
+      id: discussionSessions.id,
+      title: discussionSessions.title,
+      sessionType: discussionSessions.sessionType,
+      userId: discussionSessions.userId,
+      userName: users.name,
+      email: users.email,
+      worksheets: discussionSessions.worksheets,
+      practiceCreditsUsed: discussionSessions.practiceCreditsUsed,
+    })
+    .from(discussionSessions)
+    .innerJoin(users, eq(users.id, discussionSessions.userId))
+    .where(isNotNull(discussionSessions.worksheets))
+    .orderBy(desc(discussionSessions.createdAt));
 }
 
 /** Only the creation times and best scores: the worksheets themselves stay on the server. */

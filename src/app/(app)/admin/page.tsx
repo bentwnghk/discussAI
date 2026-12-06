@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,10 +14,12 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AdjustableContent } from "@/components/discuss/adjustable-content";
+import { PracticeSkeleton } from "@/components/admin/practice-ui";
 import type {
   AdjustedVersions,
   DialogueItem,
   LearningNotes as LearningNotesType,
+  PracticeReport,
 } from "@/types";
 import {
   ArrowUpDown,
@@ -28,9 +31,15 @@ import {
   ShieldCheck,
   ShoppingCart,
   LogIn,
+  Gamepad2,
 } from "lucide-react";
 import { Pagination } from "@/components/admin-pagination";
 import { formatCredits } from "@/lib/utils";
+
+// The practice report brings the charting library with it, so it is only
+// loaded when its tab is opened (or hovered, just before).
+const loadPracticeReport = () => import("@/components/admin/practice-report");
+const PracticeReportTab = dynamic(loadPracticeReport, { loading: () => <PracticeSkeleton /> });
 
 interface DiscussionRow {
   id: string;
@@ -192,8 +201,15 @@ export default function AdminDashboardPage() {
   );
   const [detailLoading, setDetailLoading] = useState(false);
   const [nowMs, setNowMs] = useState(Date.now);
-  // Which dashboard tab is open: the Usage tab polls its table while on screen.
+  // Which dashboard tab is open: the Usage and Practice tabs poll while on screen.
   const [activeTab, setActiveTab] = useState("usage");
+  // The Practice tab's contents mount the first time it is opened, then stay
+  // mounted so its filters survive a switch to another tab.
+  const [practiceVisited, setPracticeVisited] = useState(false);
+  const [practice, setPractice] = useState<PracticeReport | null>(null);
+  const [practiceError, setPracticeError] = useState<string | null>(null);
+  const [practiceLoading, setPracticeLoading] = useState(false);
+  const [practiceUpdatedAt, setPracticeUpdatedAt] = useState<number | null>(null);
   const initialLoad = useRef(true);
 
   useEffect(() => {
@@ -291,31 +307,61 @@ export default function AdminDashboardPage() {
     } catch {}
   }, [sSortBy, sSortDesc]);
 
-  // Load on mount (all three lists, then lift the loading screen) and again
-  // whenever a sort or the search changes.
+  // The practice report: every student's best scores, fetched whole and then
+  // filtered and charted in the browser.
+  const loadPractice = useCallback(async () => {
+    // The request settles before any state is set, so nothing here runs synchronously.
+    const res = await fetch("/api/admin/practice").catch(() => null);
+    const data: PracticeReport | null =
+      res?.ok ? await res.json().catch(() => null) : null;
+    if (data && Array.isArray(data.worksheets)) {
+      setPractice(data);
+      setPracticeError(null);
+      setPracticeUpdatedAt(Date.now());
+    } else {
+      setPracticeError("Couldn't load the practice report.");
+    }
+    setPracticeLoading(false);
+  }, []);
+
+  // A refresh someone is waiting for (the button, or the poll), which shows
+  // the spinner; the first load, below, shows the skeleton instead.
+  const refreshPractice = useCallback(() => {
+    setPracticeLoading(true);
+    void loadPractice();
+  }, [loadPractice]);
+
+  // Load on mount (all three lists and the practice report, then lift the
+  // loading screen) and again whenever a sort or the search changes. The
+  // practice report has no server-side sort, so it is not reloaded then.
   useEffect(() => {
     if (initialLoad.current) {
       initialLoad.current = false;
-      Promise.all([loadDiscussions(), loadPurchases(), loadSignIns()]).finally(
-        () => {
-          setLoading(false);
-        }
-      );
+      Promise.all([
+        loadDiscussions(),
+        loadPurchases(),
+        loadSignIns(),
+        loadPractice(),
+      ]).finally(() => {
+        setLoading(false);
+      });
     } else {
       loadDiscussions();
       loadPurchases();
       loadSignIns();
     }
-  }, [loadDiscussions, loadPurchases, loadSignIns]);
+  }, [loadDiscussions, loadPurchases, loadSignIns, loadPractice]);
 
-  // Light polling for the Usage tab: refresh its table every 30 s while the
-  // dashboard is on screen, and once when the admin comes back to the browser
-  // tab, so credits spent elsewhere (online practice, listen-aloud,
-  // adjustments) show up without a reload.
+  // Light polling for the Usage and Practice tabs: refresh their data every
+  // 30 s while the dashboard is on screen, and once when the admin comes back
+  // to the browser tab, so credits spent elsewhere (online practice,
+  // listen-aloud, adjustments) and newly saved practice scores show up
+  // without a reload.
   useEffect(() => {
-    if (activeTab !== "usage") return;
     const refresh = () => {
-      if (document.visibilityState === "visible") loadDiscussions();
+      if (document.visibilityState !== "visible") return;
+      if (activeTab === "usage") loadDiscussions();
+      if (activeTab === "practice") refreshPractice();
     };
     const timer = setInterval(refresh, 30_000);
     document.addEventListener("visibilitychange", refresh);
@@ -323,7 +369,16 @@ export default function AdminDashboardPage() {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [activeTab, loadDiscussions]);
+  }, [activeTab, loadDiscussions, refreshPractice]);
+
+  const practiceScoreCount = useMemo(
+    () =>
+      (practice?.worksheets ?? []).reduce(
+        (count, worksheet) => count + Object.keys(worksheet.scores).length,
+        0
+      ),
+    [practice]
+  );
 
   const openDetail = useCallback((id: string) => {
     setDetailId(id);
@@ -454,30 +509,54 @@ export default function AdminDashboardPage() {
         <h1 className="text-2xl font-bold">Admin Dashboard</h1>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          <TabsTrigger value="usage" className="gap-1.5">
-            <Coins className="h-4 w-4" />
-            Usage
-            <Badge variant="secondary" className="ml-1 text-xs">
-              {discussions.length}
-            </Badge>
-          </TabsTrigger>
-          <TabsTrigger value="purchases" className="gap-1.5">
-            <ShoppingCart className="h-4 w-4" />
-            Purchases
-            <Badge variant="secondary" className="ml-1 text-xs">
-              {purchaseRows.length}
-            </Badge>
-          </TabsTrigger>
-          <TabsTrigger value="signins" className="gap-1.5">
-            <LogIn className="h-4 w-4" />
-            Sign-ins
-            <Badge variant="secondary" className="ml-1 text-xs">
-              {signIns.length}
-            </Badge>
-          </TabsTrigger>
-        </TabsList>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          setActiveTab(value);
+          if (value === "practice") setPracticeVisited(true);
+        }}
+      >
+        {/* The counts give way on a phone so that four tabs fit, and the list
+            scrolls on anything narrower still. The wrapper leaves room below it
+            for the active tab's underline, and gives that room back, so the
+            tabs sit where they did. */}
+        <div className="-mb-1.5 max-w-full overflow-x-auto pb-1.5">
+          <TabsList>
+            <TabsTrigger value="usage" className="gap-1.5 max-sm:gap-1 max-sm:px-1">
+              <Coins className="h-4 w-4" />
+              Usage
+              <Badge variant="secondary" className="ml-1 hidden text-xs sm:inline-flex">
+                {discussions.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger value="purchases" className="gap-1.5 max-sm:gap-1 max-sm:px-1">
+              <ShoppingCart className="h-4 w-4" />
+              Purchases
+              <Badge variant="secondary" className="ml-1 hidden text-xs sm:inline-flex">
+                {purchaseRows.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger value="signins" className="gap-1.5 max-sm:gap-1 max-sm:px-1">
+              <LogIn className="h-4 w-4" />
+              Sign-ins
+              <Badge variant="secondary" className="ml-1 hidden text-xs sm:inline-flex">
+                {signIns.length}
+              </Badge>
+            </TabsTrigger>
+            <TabsTrigger
+              value="practice"
+              className="gap-1.5 max-sm:gap-1 max-sm:px-1"
+              onMouseEnter={loadPracticeReport}
+              onFocus={loadPracticeReport}
+            >
+              <Gamepad2 className="h-4 w-4" />
+              Practice
+              <Badge variant="secondary" className="ml-1 hidden text-xs sm:inline-flex">
+                {practiceScoreCount}
+              </Badge>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="usage" className="mt-4 space-y-4">
           <div className="relative max-w-sm">
@@ -833,6 +912,19 @@ export default function AdminDashboardPage() {
                 }}
               />
             </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="practice" keepMounted className="mt-4">
+          {practiceVisited && (
+            <PracticeReportTab
+              report={practice}
+              loading={practiceLoading}
+              error={practiceError}
+              updatedAt={practiceUpdatedAt}
+              onRetry={refreshPractice}
+              onOpenSession={openDetail}
+            />
           )}
         </TabsContent>
       </Tabs>

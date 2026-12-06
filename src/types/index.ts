@@ -144,6 +144,48 @@ export interface PracticeRun {
 
 export type PracticeRuns = Partial<Record<WorksheetExercise, PracticeRun>>;
 
+/** A saved session as the admin practice report reads it: who owns it, and its worksheets. */
+export interface PracticeReportSource {
+  id: string;
+  title: string;
+  sessionType: string;
+  userId: string;
+  userName: string | null;
+  email: string | null;
+  /** The raw `worksheets` column; checked field by field before anything is reported. */
+  worksheets: unknown;
+  practiceCreditsUsed: number;
+}
+
+/**
+ * One session version's worksheet as the admin practice report sees it: the
+ * best scores, the XP and the paused runs, never the exercises or their answers.
+ */
+export interface PracticeReportWorksheet {
+  sessionId: string;
+  title: string;
+  sessionType: SessionType;
+  userId: string;
+  userName: string | null;
+  email: string | null;
+  level: ContentLevel;
+  /** When the worksheet was created. */
+  createdAt: string;
+  /** XP earned on it online. */
+  xp: number;
+  /** Best result of each exercise finished so far; empty until one is. */
+  scores: PracticeScores;
+  /** Exercises left part-way, and when the run was last saved. */
+  paused: { exercise: WorksheetExercise; savedAt: string | null }[];
+  /** Credits the practice tutor cost on the whole session. */
+  practiceCreditsUsed: number;
+}
+
+/** What `/api/admin/practice` sends: every stored worksheet, without its answers. */
+export interface PracticeReport {
+  worksheets: PracticeReportWorksheet[];
+}
+
 /** What the history page needs to know about a stored worksheet. */
 export type WorksheetSummaries = Partial<
   Record<ContentLevel, { createdAt: string; scores?: PracticeScores; xp?: number }>

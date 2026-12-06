@@ -25,7 +25,9 @@ The project uses **npm** as the primary package manager (Node >= 18).
 
 - **Runner**: **Vitest**, set up the standard Next.js way (`vitest.config.ts`: Testing Library, jsdom, `vite-tsconfig-paths`). `npm test` runs once and `npm test:watch` watches. Tests live next to the code they cover as `*.test.ts(x)`: component tests start with a `// @vitest-environment jsdom` line, everything else runs in Node.
 - **Database**: no server needed. `src/test/database.ts` gives each test file a private PostgreSQL (PGlite, the real server compiled to WebAssembly) loaded from `scripts/init-db.sql`; the test hands it to the code in place of the app's connection with `vi.mock("@/lib/db", ...)` (see `src/lib/db/user-sessions.test.ts`). `resetTestDatabase()` empties it and runs the init script again, so add any table a test needs to `scripts/init-db.sql`.
-- **Browser code**: `src/test/client.ts` stubs what components use that jsdom lacks or refuses: `window.location`, `matchMedia` and the next-auth endpoints (`fetch`), so navigation and requests can be asserted.
+- **Browser code**: `src/test/client.ts` stubs what components use that jsdom lacks or refuses: `window.location`, `matchMedia` and the next-auth endpoints (`fetch`), so navigation and requests can be asserted. It also has `stubChartSize` (jsdom lays nothing out, so a chart would measure a zero-sized box and draw nothing), `stubPointerEvent` (Base UI's switch forwards its click as a `PointerEvent`, which jsdom 26 has no global for) and `stubDownloads` (no object URLs or link downloads there; it keeps each file's name and bytes). `src/components/admin/practice-report.test.tsx` uses all three.
+- **Charts**: `recharts` is imported by `src/components/admin/practice-overview.tsx` alone. The admin page loads the Practice tab with `next/dynamic`, which keeps the library out of the page's first bundle (its chunk is ~515 KB raw), so do not import it from `practice-ui.tsx`, which the page imports for its loading skeleton. In recharts 3.11 a `Tooltip`'s `content` only type-checks as a function, `content={(props) => <MyTooltip {...props} />}`, with `TooltipContentProps` left at its default generics.
+- **Effects that fetch**: `react-hooks/set-state-in-effect` rejects an effect whose body calls a function it can see setting state, even after an `await`. The admin page therefore calls its loaders from its one initial-load effect, and from event handlers and timers; set state inside those, not in a new one-line `useEffect`.
 - **Auth settings**: `src/lib/auth.ts` reads `SESSION_MAX_AGE` and `MAX_CONCURRENT_SESSIONS` when it loads. To test another setting: `vi.stubEnv(...)`, `vi.resetModules()`, then import it again (`src/lib/auth.test.ts`).
 - **Caveats**: `next-auth` has to stay in `server.deps.inline` (`vitest.config.ts`): it imports `next/server` without the extension, as Next's bundler resolves it and Node's own loader does not. Sonner drops a toast fired before the `Toaster` has subscribed, and effects run in tree order, so anything that toasts on mount goes after the `Toaster`. `jsdom` is held at 26 and `vitest` at 3 on purpose: jsdom 31 optionally depends on `@napi-rs/canvas@^1` while the app uses `^0.1`, and vitest 5 needs `@types/node@^22` while the repo has `^20`.
 
@@ -68,6 +70,14 @@ src/
 │   │   ├── file-upload.tsx    # File upload (PDF, DOCX, images)
 │   │   ├── learning-notes.tsx # Learning notes display
 │   │   └── transcript-display.tsx # Dialogue transcript renderer
+│   ├── admin/                  # The admin dashboard's Practice tab (the page is src/app/(app)/admin/page.tsx)
+│   │   ├── practice-report.tsx # The tab: filter bar, view switch, customisation, CSV export, drill-down wiring
+│   │   ├── practice-overview.tsx # Its charts (the only file that imports recharts)
+│   │   ├── practice-tables.tsx # Students and Scores tables
+│   │   ├── practice-drawers.tsx # A student's and a session's detail panels
+│   │   ├── practice-ui.tsx     # Shared parts: chips, score pills, segmented controls, chart cards
+│   │   ├── practice-options.ts # Display options (charts, density, columns), remembered by the browser
+│   │   └── practice-export.ts  # The tables as CSV
 │   ├── landing/                # Public landing/marketing page
 │   ├── layout/                 # Header, footer
 │   └── ui/                     # Shadcn UI primitives (do not modify directly)
@@ -94,7 +104,9 @@ src/
 │   │   └── worksheet-docx.ts   # Worksheet DOCX (student + teacher copy)
 │   ├── worksheet/
 │   │   ├── build.ts            # Validates the AI's worksheet draft (blank positions, scrambles, matching order)
-│   │   └── version.ts          # Transcript/notes/worksheet of one content level of a saved session
+│   │   ├── version.ts          # Transcript/notes/worksheet of one content level of a saved session
+│   │   ├── report.ts           # Stored worksheets → the admin practice report, without the answers
+│   │   └── report-stats.ts     # That report's filtering, headline numbers, bands, activity and rankings (pure)
 │   ├── file-processing/
 │   │   ├── index.ts            # File type router (PDF, DOCX, images)
 │   │   ├── pdf.ts              # Server-side PDF text extraction (pdf-parse)
@@ -103,7 +115,7 @@ src/
 │   └── tts/
 │       └── generate.ts         # TTS via OpenAI-compatible speech API
 ├── test/
-│   ├── client.ts               # Browser stubs for component tests (location, matchMedia, next-auth fetch)
+│   ├── client.ts               # Browser stubs for component tests (location, matchMedia, next-auth fetch, chart size, downloads)
 │   └── database.ts             # A private PostgreSQL (PGlite) per test file, loaded from scripts/init-db.sql
 └── types/
     └── index.ts                # TypeScript types + speaker mappings/colors
@@ -200,6 +212,7 @@ The project uses **PostgreSQL 16** with **Drizzle ORM**.
 - **Listen-aloud**: Each play click in the study notes (Language table English/Usage Example cells, Communication Strategies examples) calls `/api/tts` with `charge: true` and costs `TTS_PLAYBACK_COST` (default 0.2) credits, spoken in `TTS_PLAYBACK_VOICE` (default: first `TTS_VOICES` entry), refunded if TTS fails. Credit columns are `numeric(12,1)` to allow fractions.
 - **Worksheets**: `WorksheetCard` on the history detail page creates one worksheet per content level (stored in `discussion_sessions.worksheets`, keyed by level) for `WORKSHEET_COST` credits (default 5; `WORKSHEET_RESPONSE_COST`, default 2), refunded if generation fails and added to `adjustmentsCreditsUsed`. One AI call holds the answers for all three exercises (fill in the blanks, word scramble/translation, matching); which exercises go in the Word file is chosen when downloading, and downloading is free. The model only suggests words: `src/lib/worksheet/build.ts` checks them against the transcript and stores token indexes, so the blanks always match the text. Model: `OPENAI_MODEL_WORKSHEET`, falling back to `FALLBACK_MODEL`.
 - **Online practice**: once a worksheet exists, `WorksheetCard` offers Word (above) or "Play online", which opens `/history/[id]/practice?level=…` (`src/components/practice/`; data from `getPracticeData`, which sends the worksheet, the blanked turns and the audio but never the study notes). Three games: Listen & Fill (per-turn audio, estimated from text length by `estimateSegments` since the stored audio has no timestamps), Sentence Builder (tile scramble + translation blanks), Strategy Match. Pure grading/scoring is in `src/lib/worksheet/practice.ts`: 10 points per item, half on the second try (2 tries), hints cost 2 points (max 3 per item), first-try streak bonus XP. Best result per exercise is saved in `worksheets[level].scores` by `/api/worksheet/score` (kept only when better; a regenerated worksheet starts blank), which also clears the exercise's paused run. Leaving mid-run stores a snapshot of the half-done game in `worksheets[level].runs[exercise]` (`PUT /api/worksheet/run`, debounced ~600ms and flushed on unmount from `useRunSaver`; sanitized by `src/lib/worksheet/run.ts`, which also derives the hub's seeded XP/streak from paused runs). Reopening the game resumes it, with a "Start over" escape hatch; a run with no progress is never stored. That route also adds each finished run's XP to `worksheets[level].xp`, and the practice page seeds its rank bar with it, so XP persists across visits (per worksheet). Hints and the explanation of each answer come from `/api/worksheet/coach` (`generatePracticeCoaching`; the server rebuilds the item from the stored worksheet, so the client never holds the answers it has not been shown yet and the model is told to hide the answer until the last try). Each call costs `PRACTICE_COACH_COST` credits (default 0.1, 0 = free, free with own API key, refunded on failure, logged as `practice_coach`). Model: `OPENAI_MODEL_PRACTICE`, then `OPENAI_MODEL_WORKSHEET`, then `FALLBACK_MODEL`.
+- **Practice report (admin)**: the dashboard's Practice tab (`src/components/admin/`) shows these scores. `GET /api/admin/practice` reads every session that has a worksheet and `buildPracticeReport` (`src/lib/worksheet/report.ts`) turns each stored worksheet into its best scores, XP and paused runs, checking every field and never sending the exercises or answers. Only best results are stored, so the report has no attempt counts or score history. The browser filters and aggregates that one fetch (`src/lib/worksheet/report-stats.ts`, pure; days are counted in Hong Kong time), and polls every 30 s while the tab is on screen.
 - **Own API Key**: Users can bring their own OpenAI API key to bypass credit charges.
 - **Monthly Credits**: Users whose email/domain is listed in `SPECIAL_ACCESS_EMAILS` get `SPECIAL_MONTHLY_CREDITS` at the start of each month (Hong Kong time). Tracked as a separate pool (`credits.monthlyBalance`/`monthlyPeriod`) that is spent before `balance` and discarded (never carried over) when the month changes. Rollover is lazy and idempotent (`syncMonthlyCredits` on sign-in, plus inside `getCreditSummary`/`deductCredits`), so no cron is required. Transactions record the monthly portion (`credit_transactions.monthlyAmount`/`monthlyPeriod`); pass the generation's transaction id to `refundCredits` so credits return to the pool they came from. Grant/expiry rows (`monthly_grant`/`monthly_reset`) are listed in the Purchase History tab on `/credits` (via `/api/user/purchases`).
 - **Payment**: Stripe Checkout (one-time payments) in HKD, supporting card, Alipay, and WeChat Pay.
@@ -234,6 +247,7 @@ API routes are in `src/app/api/`. Key endpoints:
 | `/api/user/api-key` | GET/PUT | Manage user's own API key |
 | `/api/user/credits` | GET | Get credit balance |
 | `/api/user/purchases` | GET | Get purchase history |
+| `/api/admin/*` | GET | Admin-only data for the dashboard: `discussions`, `purchases`, `sign-ins` and `practice` (README → Admin Dashboard) |
 
 **Streamed responses**: `/api/generate` and `/api/respond` stream server-sent events with the headers in `src/lib/sse.ts`. Keep `Cache-Control: no-transform` on anything streamed: since Next.js 16.5 the server gzips route handler responses, and gzip holds a stream back until it ends. The server also streams route handler bodies without their `Content-Length`; nothing here depends on it (audio clips are small, and the rest is read whole).
 

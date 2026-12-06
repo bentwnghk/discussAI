@@ -303,6 +303,26 @@ An admin dashboard for monitoring app usage, purchases, and user activity. Acces
 | 💰 __Usage__ | All discussion sessions across all users | Search by name/email/title/mode; sort by user, date, title, mode; shows credits consumed or TTS cost |
 | 🛒 __Purchases__ | All Stripe purchases plus monthly credit grants/expiries across all users | Sort by user, date, package, amount paid; purchases show status (completed/pending/failed), monthly rows show granted/expired with signed credits |
 | 🔑 __Sign-ins__ | All user sign-in events | Sort by user or date; shows provider (e.g. google) |
+| 🎮 __Practice__ | Every student's online practice scores: the best result of each exercise on each worksheet, with XP and paused runs | Three views (Overview, Students, Scores), filters, swappable charts, optional columns, CSV export. See [Practice tab](#practice-tab) |
+
+### Practice tab
+
+Reports how students are doing on the online practice games. It is built from what is already stored — each exercise's **best** score per worksheet (`worksheets[level].scores`), the worksheet's `xp` and its paused runs — so it needs no new table. Only best results are kept, so it cannot show attempt counts, score history or time spent.
+
+| View | What it shows |
+| --- | --- |
+| 📊 __Overview__ | Six headline numbers (students, best scores, average score, excellent rate, XP, in progress), four charts (average by exercise, scores by result band, score distribution, activity over time) and the top five students |
+| 👥 __Students__ | One ranked row per student: the best average of each exercise, the overall average with stars, XP and rank, when they last practised. Rank by average, XP or scores, or sort by any column. A row opens that student's sessions |
+| 📝 __Scores__ | One row per recorded best score. A session's title opens what was practised on it, and from there the discussion itself |
+
+**Customising the report**
+
+- __Filters__ — every number, chart and table follows them: search by student, email or session title; a period (all time, the last 7, 30 or 90 days, this month, or a custom range); the session version; the exercise.
+- __Charts__ — each swaps between two views: rings or bars by version, bands by exercise or one donut, scores recorded or average score, ten-point ranges or star ratings. The activity chart groups by day, week or month.
+- __Tables__ — comfortable or compact rows, and which columns show (`Customise`). The chart and table choices are remembered by the browser.
+- __Export CSV__ — downloads the table as it stands: filtered, sorted, with the columns showing. A cell that starts like a spreadsheet formula gets an apostrophe, so opening the file cannot run it.
+
+On a large screen the bar holding the filters, the view switch and the actions stays in view while the page scrolls. The report is fetched whole and filtered in the browser, and polled every 30 s while the tab is on screen, as the Usage tab is. Its charts (`recharts`) load only when the tab is first opened, or hovered.
 
 ### Architecture
 
@@ -324,13 +344,16 @@ An admin dashboard for monitoring app usage, purchases, and user activity. Acces
 │  │   └─ Query params: sortBy, sortOrder, q (search)             │
 │  ├─ /purchases    GET  → all purchases joined with users         │
 │  │   └─ Query params: sortBy, sortOrder                          │
-│  └─ /sign-ins     GET  → all sign_in_logs joined with users     │
+│  ├─ /sign-ins     GET  → all sign_in_logs joined with users     │
 │      └─ Query params: sortBy, sortOrder                          │
+│  └─ /practice      GET  → every worksheet's scores, XP and       │
+│      └─ paused runs; filtered and charted in the browser         │
 ├──────────────────────────────────────────────────────────────────┤
 │  Client Dashboard (src/app/(app)/admin/page.tsx)                 │
-│  └─ Tabs: Usage | Purchases | Sign-ins                           │
+│  └─ Tabs: Usage | Purchases | Sign-ins | Practice                │
 │  └─ Server-side sorting via API query params                     │
 │  └─ Client-side search input (Usage tab)                         │
+│  └─ Practice tab: src/components/admin/, loaded when opened      │
 │  └─ All dates displayed in Asia/Hong_Kong timezone               │
 ├──────────────────────────────────────────────────────────────────┤
 │  Database                                                        │
@@ -347,10 +370,15 @@ An admin dashboard for monitoring app usage, purchases, and user activity. Acces
 | `src/lib/auth.ts` | Injects `isAdmin` into JWT/session; logs sign-ins to `sign_in_logs` |
 | `src/types/next-auth.d.ts` | TypeScript augmentation for `isAdmin` on session/JWT types |
 | `src/app/(app)/admin/layout.tsx` | Server-side admin guard |
-| `src/app/(app)/admin/page.tsx` | Admin dashboard UI (3 tabs) |
+| `src/app/(app)/admin/page.tsx` | Admin dashboard UI (4 tabs) |
 | `src/app/api/admin/discussions/route.ts` | All users' discussions API |
 | `src/app/api/admin/purchases/route.ts` | All users' purchases API |
 | `src/app/api/admin/sign-ins/route.ts` | All sign-in logs API |
+| `src/app/api/admin/practice/route.ts` | Every stored worksheet's scores, XP and paused runs for the Practice tab |
+| `src/lib/worksheet/report.ts` | Reads stored worksheets into that report, checking each field; never the answers |
+| `src/lib/worksheet/report-stats.ts` | The report's filtering, headline numbers, bands, activity and rankings |
+| `src/components/admin/practice-report.tsx` | The Practice tab: filters, views, customisation and CSV export |
+| `src/components/admin/practice-overview.tsx` | The tab's charts (`recharts`) |
 | `src/components/layout/header.tsx` | Conditional "Dashboard" menu item |
 
 ---
@@ -487,7 +515,7 @@ src/
 │   ├── manifest.json           # PWA Web App Manifest
 │   ├── sw.ts                   # Service worker source (Serwist)
 │   ├── (app)/                  # Authenticated routes
-│   │   ├── admin/             # Admin dashboard (usage, purchases, sign-ins)
+│   │   ├── admin/             # Admin dashboard (usage, purchases, sign-ins, practice)
 │   │   ├── discuss/            # Main discussion generation page + history detail
 │   │   ├── history/            # Session history + detail view
 │   │   └── credits/            # Credit purchase page + monthly credits breakdown
@@ -507,6 +535,7 @@ src/
 │   │   └── transcript-display.tsx # Dialogue transcript renderer
 │   ├── landing/                # Landing/marketing page
 │   ├── layout/                 # Header, footer
+│   ├── admin/                 # Admin dashboard's Practice tab (filters, charts, tables)
 │   └── ui/                     # Shadcn UI primitives
 ├── hooks/                      # React Context hooks (API key, credits)
 ├── lib/
@@ -515,6 +544,7 @@ src/
 │   ├── db/                     # Drizzle ORM setup + schema + queries
 │   ├── export/                 # DOCX export
 │   ├── file-processing/        # PDF, DOCX, image OCR processing
+│   ├── worksheet/              # Worksheets, online practice scoring, the admin practice report
 │   ├── pdf-client.ts           # Client-side PDF processing
 │   ├── tts/                    # Text-to-speech generation
 │   ├── auth.ts                 # NextAuth v5 configuration
@@ -548,6 +578,7 @@ src/
 | `/api/admin/discussions` | GET | All users' discussions (admin only) |
 | `/api/admin/purchases` | GET | All users' purchases + monthly credit ledger (admin only) |
 | `/api/admin/sign-ins` | GET | All sign-in logs (admin only) |
+| `/api/admin/practice` | GET | Every stored worksheet's best scores, XP and paused runs (admin only) |
 | `/api/public/session` | GET | Get session by access code (public) |
 | `/api/public/audio` | GET | Serve audio by access code (public) |
 | `/api/cron/cleanup-audio` | POST | Cleanup expired audio files and ended sign-in sessions |
