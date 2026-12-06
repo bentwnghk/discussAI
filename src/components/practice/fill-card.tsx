@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { CheckCircle2, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
   type BlankPart,
   type BlankVerdict,
 } from "@/lib/worksheet/practice";
+import type { PracticeItemState } from "@/types";
 
 const UNSOLVED = 99;
 
@@ -37,24 +38,69 @@ interface FillCardProps {
   onDone: (points: number, firstTry: boolean) => void;
   isLast: boolean;
   onNext: () => void;
+  /** Where this item was left, when the run is being resumed. */
+  initial?: PracticeItemState | null;
+  /** Reports the item's state so the run can be saved and resumed later. */
+  onItemState?: (state: PracticeItemState) => void;
 }
 
-export function FillCard({ parts, answers, kind, ref_, coach, top, onDone, isLast, onNext }: FillCardProps) {
-  const [values, setValues] = useState<string[]>(() => answers.map(() => ""));
-  const [locked, setLocked] = useState<boolean[]>(() => answers.map(() => false));
-  const [verdicts, setVerdicts] = useState<(BlankVerdict | null)[]>(() => answers.map(() => null));
-  const [solvedAt, setSolvedAt] = useState<number[]>(() => answers.map(() => UNSOLVED));
-  const [attempt, setAttempt] = useState(0);
-  const [hints, setHints] = useState(0);
+const restoredVerdict = (value: string | null | undefined): BlankVerdict | null =>
+  value === "correct" || value === "almost" || value === "wrong" || value === "empty" ? value : null;
+
+const withSize = <T,>(source: T[] | undefined, size: number, fill: (i: number) => T): T[] =>
+  Array.from({ length: size }, (_, i) => (i < (source?.length ?? 0) ? (source as T[])[i] : fill(i)));
+
+export function FillCard({
+  parts,
+  answers,
+  kind,
+  ref_,
+  coach,
+  top,
+  onDone,
+  isLast,
+  onNext,
+  initial,
+  onItemState,
+}: FillCardProps) {
+  const [values, setValues] = useState<string[]>(() =>
+    withSize(initial?.values, answers.length, () => "")
+  );
+  const [locked, setLocked] = useState<boolean[]>(() =>
+    withSize(initial?.locked, answers.length, () => false)
+  );
+  const [verdicts, setVerdicts] = useState<(BlankVerdict | null)[]>(() =>
+    withSize(initial?.verdicts, answers.length, () => null).map(restoredVerdict)
+  );
+  const [solvedAt, setSolvedAt] = useState<number[]>(() =>
+    withSize(initial?.solvedAt, answers.length, () => UNSOLVED)
+  );
+  const [attempt, setAttempt] = useState(initial?.attempt ?? 0);
+  const [hints, setHints] = useState(initial?.hints ?? 0);
   const [hintLine, setHintLine] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<{ points: number; solved: boolean; firstTry: boolean } | null>(null);
+  const [outcome, setOutcome] = useState<{ points: number; solved: boolean; firstTry: boolean } | null>(
+    () => (initial?.outcome ? { ...initial.outcome, firstTry: false } : null)
+  );
   const [shake, setShake] = useState(0);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const feedback = useCoachMessage(coach.ask);
   const hint = useCoachMessage(coach.ask);
 
   const done = outcome !== null;
+
+  // The run's snapshot of this item, kept current for the next save.
+  useEffect(() => {
+    onItemState?.({
+      values,
+      locked,
+      verdicts,
+      solvedAt,
+      attempt,
+      hints,
+      outcome: outcome ? { points: outcome.points, solved: outcome.solved } : null,
+    });
+  }, [onItemState, values, locked, verdicts, solvedAt, attempt, hints, outcome]);
 
   function focusNext(from: number) {
     const next = answers.findIndex((_, i) => i > from && !locked[i]);

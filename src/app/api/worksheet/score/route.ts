@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
 import { summarizeWorksheets } from "@/lib/db/discussion-sessions";
 import { addXp, mergeBestScore, MAX_XP_PER_RUN } from "@/lib/worksheet/score";
-import type { Worksheets } from "@/types";
+import type { PracticeRuns, Worksheets } from "@/types";
 
 const scoreSchema = z.object({
   sessionId: z.uuid(),
@@ -43,9 +43,12 @@ export async function POST(req: NextRequest) {
     if (!worksheets || !worksheet) return null;
 
     const { scores, isBest } = mergeBestScore(worksheet.scores, exercise, points, max);
+    // The run is finished: its paused snapshot would only offer a bogus "Resume".
+    const runs: PracticeRuns = { ...worksheet.runs };
+    delete runs[exercise];
     const updated: Worksheets = {
       ...worksheets,
-      [level]: { ...worksheet, scores, xp: addXp(worksheet.xp, xp) },
+      [level]: { ...worksheet, scores, xp: addXp(worksheet.xp, xp), runs },
     };
     await tx
       .update(discussionSessions)

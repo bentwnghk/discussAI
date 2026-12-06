@@ -3,12 +3,14 @@
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowLeft, Ear, Puzzle, Shuffle, Trophy } from "lucide-react";
+import { ArrowLeft, Ear, Play, Puzzle, Shuffle, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AudioProvider } from "@/components/practice/practice-audio";
 import { ListenAndFill, SentenceBuilder, StrategyMatch } from "@/components/practice/exercises";
 import { ACCENTS, ScoreChips, Stars, useCoach } from "@/components/practice/practice-ui";
+import { useRunSaver } from "@/components/practice/use-run-saver";
 import { useProgress } from "@/components/practice/use-run";
+import { runHasProgress, savedRunsStreak, savedRunsXp } from "@/lib/worksheet/run";
 import { cn, formatCredits } from "@/lib/utils";
 import {
   EXERCISE_LABELS,
@@ -20,7 +22,13 @@ import {
   starsFor,
 } from "@/lib/worksheet/practice";
 import type { PracticeData } from "@/lib/worksheet/practice-data";
-import type { ContentLevel, PracticeScores, WorksheetExercise } from "@/types";
+import type {
+  ContentLevel,
+  PracticeRun,
+  PracticeRuns,
+  PracticeScores,
+  WorksheetExercise,
+} from "@/types";
 
 const LEVEL_NAMES: Record<ContentLevel, string> = {
   simpler: "Simpler 簡單",
@@ -41,10 +49,29 @@ const GAMES: {
 export function PracticeGame({ data }: { data: PracticeData }) {
   const { worksheet, items, sessionId, level } = data;
   const coach = useCoach(sessionId, level);
-  // XP saved on this worksheet from earlier visits seeds the bar; this visit adds on top.
-  const controls = useProgress(worksheet.xp ?? 0);
+  // XP from paused runs is banked here too: it joins the worksheet total when the run finishes.
+  const controls = useProgress(
+    (worksheet.xp ?? 0) + savedRunsXp(worksheet.runs),
+    savedRunsStreak(worksheet.runs)
+  );
   const [playing, setPlaying] = useState<WorksheetExercise | null>(null);
   const [scores, setScores] = useState<PracticeScores>(worksheet.scores ?? {});
+  const [runs, setRuns] = useState<PracticeRuns>(worksheet.runs ?? {});
+  const saver = useRunSaver(sessionId, level);
+
+  const handleSave = useCallback(
+    (exercise: WorksheetExercise, run: PracticeRun | null) => {
+      const stamped = run ? { ...run, savedAt: new Date().toISOString() } : null;
+      setRuns((prev) => {
+        const next = { ...prev };
+        if (stamped && runHasProgress(stamped)) next[exercise] = stamped;
+        else delete next[exercise];
+        return next;
+      });
+      saver.queue(stamped);
+    },
+    [saver]
+  );
 
   const sizes = useMemo<Record<WorksheetExercise, number>>(
     () => ({
@@ -69,6 +96,12 @@ export function PracticeGame({ data }: { data: PracticeData }) {
         };
         const saved = body.worksheets[level]?.scores;
         if (saved) setScores(saved);
+        // The score route clears the finished run server-side; mirror that here.
+        setRuns((prev) => {
+          const next = { ...prev };
+          delete next[exercise];
+          return next;
+        });
       } catch {
         // the score is still shown on the result screen; only the saved best is lost
       }
@@ -90,14 +123,39 @@ export function PracticeGame({ data }: { data: PracticeData }) {
     onFinish: finish,
     onExit: () => setPlaying(null),
   };
+  // Stable per exercise: a new identity would re-fire the games' save effects.
+  const save = useMemo(
+    () => ({
+      blanks: (run: PracticeRun | null) => handleSave("blanks", run),
+      scramble: (run: PracticeRun | null) => handleSave("scramble", run),
+      matching: (run: PracticeRun | null) => handleSave("matching", run),
+    }),
+    [handleSave]
+  );
 
   let body;
   if (playing === "blanks") {
-    body = <ListenAndFill {...common} best={scores.blanks ?? null} />;
+    body = (
+      <ListenAndFill {...common} initial={runs.blanks ?? null} onSave={save.blanks} best={scores.blanks ?? null} />
+    );
   } else if (playing === "scramble") {
-    body = <SentenceBuilder {...common} best={scores.scramble ?? null} />;
+    body = (
+      <SentenceBuilder
+        {...common}
+        initial={runs.scramble ?? null}
+        onSave={save.scramble}
+        best={scores.scramble ?? null}
+      />
+    );
   } else if (playing === "matching") {
-    body = <StrategyMatch {...common} best={scores.matching ?? null} />;
+    body = (
+      <StrategyMatch
+        {...common}
+        initial={runs.matching ?? null}
+        onSave={save.matching}
+        best={scores.matching ?? null}
+      />
+    );
   } else {
     body = (
       <div className="space-y-6">
@@ -168,17 +226,25 @@ export function PracticeGame({ data }: { data: PracticeData }) {
                     </span>
                     <span className="mt-1 block text-sm text-muted-foreground">{game.blurb}</span>
                   </span>
-                  <span className="mt-auto flex w-full items-center justify-between pt-2 text-xs font-semibold">
-                    <span className="text-muted-foreground">
-                      {count} {unit} · {count * POINTS_PER_ITEM} pts
-                    </span>
-                    {score ? (
-                      <span className="flex items-center gap-1">
-                        <Stars count={score.stars ?? starsFor(score.percent)} size="size-4" />
-                        {score.percent}%
+                  <span className="mt-auto flex w-full flex-col gap-1 pt-2 text-xs font-semibold">
+                    <span className="flex items-center justify-between">
+                      <span className="text-muted-foreground">
+                        {count} {unit} · {count * POINTS_PER_ITEM} pts
                       </span>
-                    ) : (
-                      <span className={accent.text}>Play →</span>
+                      {score && !runHasProgress(runs[game.id]) ? (
+                        <span className="flex items-center gap-1">
+                          <Stars count={score.stars ?? starsFor(score.percent)} size="size-4" />
+                          {score.percent}%
+                        </span>
+                      ) : (
+                        <span className={accent.text}>Play →</span>
+                      )}
+                    </span>
+                    {runHasProgress(runs[game.id]) && (
+                      <span className={cn("flex items-center gap-1", accent.text)}>
+                        <Play className="size-3.5" />
+                        Resume at {Math.min((runs[game.id]?.index ?? 0) + 1, count)} / {count}
+                      </span>
                     )}
                   </span>
                 </button>

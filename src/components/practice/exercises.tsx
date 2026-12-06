@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { Loader2, Pause, Play, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import {
   type useCoach,
 } from "@/components/practice/practice-ui";
 import { useRun, type RunControls } from "@/components/practice/use-run";
+import { runHasProgress, sanitizeRun } from "@/lib/worksheet/run";
 import {
   EXERCISE_LABELS,
   HINT_PENALTY,
@@ -29,7 +30,14 @@ import {
   itemPoints,
   type BlankTurn,
 } from "@/lib/worksheet/practice";
-import type { DialogueItem, PracticeScore, Worksheet, WorksheetExercise } from "@/types";
+import type {
+  DialogueItem,
+  PracticeItemState,
+  PracticeRun,
+  PracticeScore,
+  Worksheet,
+  WorksheetExercise,
+} from "@/types";
 
 export interface ExerciseProps {
   worksheet: Worksheet;
@@ -37,6 +45,10 @@ export interface ExerciseProps {
   coach: ReturnType<typeof useCoach>;
   controls: RunControls;
   best: PracticeScore | null;
+  /** Where this exercise was left, when the page was closed mid-run. */
+  initial: PracticeRun | null;
+  /** Stores or clears (null) the paused run; the caller debounces the writes. */
+  onSave: (run: PracticeRun | null) => void;
   /** `xp` is what the finished run earned, added to the worksheet's saved total. */
   onFinish: (exercise: WorksheetExercise, points: number, max: number, xp: number) => void;
   onExit: () => void;
@@ -60,14 +72,49 @@ function useFinishOnce(finished: boolean, report: () => void) {
   });
 }
 
-export function ListenAndFill({ worksheet, items, coach, controls, best, onFinish, onExit }: ExerciseProps) {
+export function ListenAndFill({ worksheet, items, coach, controls, best, initial, onSave, onFinish, onExit }: ExerciseProps) {
   const turns = useMemo(() => buildBlankTurns(items, worksheet), [items, worksheet]);
-  const run = useRun(turns.length);
-  const audio = useTurnAudio();
   const title = EXERCISE_LABELS.blanks;
   const max = turns.length * POINTS_PER_ITEM;
+  // Captured once: the saved copy is not adopted again while the run is live.
+  const [resumed] = useState<PracticeRun | null>(() => sanitizeRun(initial, turns.length));
+  const run = useRun(turns.length, resumed);
+  const audio = useTurnAudio();
 
-  useFinishOnce(run.finished, () => onFinish("blanks", run.points, max, run.points + run.bonusXp));
+  // The card reports its state; the effect below wraps it into a run snapshot.
+  const itemRef = useRef<PracticeItemState | null>(null);
+  const [tick, setTick] = useState(0);
+  const onItemState = useCallback((state: PracticeItemState) => {
+    itemRef.current = state;
+    setTick((t) => t + 1);
+  }, []);
+
+  // Saved after every answer, hint and step; the saver debounces the writes.
+  useEffect(() => {
+    if (run.finished) return;
+    onSave({
+      index: run.index,
+      points: run.points,
+      bonusXp: run.bonusXp,
+      streak: controls.progress.streak,
+      bestStreak: controls.progress.bestStreak,
+      item: itemRef.current,
+      savedAt: "",
+    });
+  }, [tick, run.finished, run.index, run.points, run.bonusXp, controls.progress, onSave]);
+
+  useFinishOnce(run.finished, () => {
+    onSave(null);
+    onFinish("blanks", run.points, max, run.points + run.bonusXp);
+  });
+
+  const startOver =
+    resumed && runHasProgress(resumed)
+      ? () => {
+          onSave(null);
+          run.restart();
+        }
+      : undefined;
 
   if (run.finished) {
     return (
@@ -77,7 +124,10 @@ export function ListenAndFill({ worksheet, items, coach, controls, best, onFinis
         result={{ points: run.points, max }}
         bonusXp={run.bonusXp}
         best={best}
-        onReplay={run.restart}
+        onReplay={() => {
+          onSave(null);
+          run.restart();
+        }}
         onExit={onExit}
       />
     );
@@ -95,6 +145,7 @@ export function ListenAndFill({ worksheet, items, coach, controls, best, onFinis
         xp={controls.progress.xp}
         streak={controls.progress.streak}
         onExit={onExit}
+        onRestart={startOver}
       />
       <FillCard
         parts={turn.parts}
@@ -102,6 +153,8 @@ export function ListenAndFill({ worksheet, items, coach, controls, best, onFinis
         kind="blank"
         ref_={{ turn: turn.turn }}
         coach={coach}
+        initial={run.index === resumed?.index ? resumed?.item ?? null : null}
+        onItemState={onItemState}
         isLast={run.index + 1 >= turns.length}
         onNext={run.next}
         onDone={(points, firstTry) => run.add(points, controls.award(points, firstTry))}
@@ -141,13 +194,45 @@ export function ListenAndFill({ worksheet, items, coach, controls, best, onFinis
   );
 }
 
-export function SentenceBuilder({ worksheet, coach, controls, best, onFinish, onExit }: ExerciseProps) {
+export function SentenceBuilder({ worksheet, coach, controls, best, initial, onSave, onFinish, onExit }: ExerciseProps) {
   const sentences = useMemo(() => buildSentences(worksheet), [worksheet]);
-  const run = useRun(sentences.length);
   const title = EXERCISE_LABELS.scramble;
   const max = sentences.length * POINTS_PER_ITEM;
+  const [resumed] = useState<PracticeRun | null>(() => sanitizeRun(initial, sentences.length));
+  const run = useRun(sentences.length, resumed);
 
-  useFinishOnce(run.finished, () => onFinish("scramble", run.points, max, run.points + run.bonusXp));
+  const itemRef = useRef<PracticeItemState | null>(null);
+  const [tick, setTick] = useState(0);
+  const onItemState = useCallback((state: PracticeItemState) => {
+    itemRef.current = state;
+    setTick((t) => t + 1);
+  }, []);
+
+  useEffect(() => {
+    if (run.finished) return;
+    onSave({
+      index: run.index,
+      points: run.points,
+      bonusXp: run.bonusXp,
+      streak: controls.progress.streak,
+      bestStreak: controls.progress.bestStreak,
+      item: itemRef.current,
+      savedAt: "",
+    });
+  }, [tick, run.finished, run.index, run.points, run.bonusXp, controls.progress, onSave]);
+
+  useFinishOnce(run.finished, () => {
+    onSave(null);
+    onFinish("scramble", run.points, max, run.points + run.bonusXp);
+  });
+
+  const startOver =
+    resumed && runHasProgress(resumed)
+      ? () => {
+          onSave(null);
+          run.restart();
+        }
+      : undefined;
 
   if (run.finished) {
     return (
@@ -157,7 +242,10 @@ export function SentenceBuilder({ worksheet, coach, controls, best, onFinish, on
         result={{ points: run.points, max }}
         bonusXp={run.bonusXp}
         best={best}
-        onReplay={run.restart}
+        onReplay={() => {
+          onSave(null);
+          run.restart();
+        }}
         onExit={onExit}
       />
     );
@@ -172,6 +260,8 @@ export function SentenceBuilder({ worksheet, coach, controls, best, onFinish, on
   const common = {
     coach,
     ref_,
+    initial: run.index === resumed?.index ? resumed?.item ?? null : null,
+    onItemState,
     isLast: run.index + 1 >= sentences.length,
     onNext: run.next,
     onDone: (points: number, firstTry: boolean) => run.add(points, controls.award(points, firstTry)),
@@ -187,6 +277,7 @@ export function SentenceBuilder({ worksheet, coach, controls, best, onFinish, on
         xp={controls.progress.xp}
         streak={controls.progress.streak}
         onExit={onExit}
+        onRestart={startOver}
       />
       <p className="rounded-xl bg-muted px-3 py-2 text-sm">
         <span className="font-semibold">Question: </span>
@@ -223,16 +314,22 @@ interface PairState {
   points: number;
 }
 
-export function StrategyMatch({ worksheet, coach, controls, best, onFinish, onExit }: ExerciseProps) {
+export function StrategyMatch({ worksheet, coach, controls, best, initial, onSave, onFinish, onExit }: ExerciseProps) {
   const { strategies, examples } = useMemo(() => buildMatching(worksheet), [worksheet]);
   const [round, setRound] = useState(0);
   const title = EXERCISE_LABELS.matching;
   const max = strategies.length * POINTS_PER_ITEM;
+  const [resumed] = useState<PracticeRun | null>(() => sanitizeRun(initial, strategies.length));
   const fresh = () => strategies.map((): PairState => ({ attempts: 0, hints: 0, status: "open", points: 0 }));
-  const [pairs, setPairs] = useState<PairState[]>(fresh);
+  const [pairs, setPairs] = useState<PairState[]>(() => {
+    const saved = resumed?.item?.pairs;
+    return saved && saved.length === strategies.length
+      ? saved.map(({ attempts, hints, status, points }) => ({ attempts, hints, status, points }))
+      : fresh();
+  });
   const [picked, setPicked] = useState<number | null>(null);
   const [wrongExample, setWrongExample] = useState<number | null>(null);
-  const [bonusXp, setBonusXp] = useState(0);
+  const [bonusXp, setBonusXp] = useState(resumed?.bonusXp ?? 0);
   const [hintLine, setHintLine] = useState<{ strategy: number; line: string } | null>(null);
   const [note, setNote] = useState<{ strategy: number; tone: "good" | "bad"; title: string; detail?: string } | null>(null);
   const feedback = useCoachMessage(coach.ask);
@@ -241,11 +338,30 @@ export function StrategyMatch({ worksheet, coach, controls, best, onFinish, onEx
   const settled = pairs.filter((p) => p.status !== "open").length;
   const finished = settled === strategies.length;
   const points = pairs.reduce((sum, p) => sum + p.points, 0);
-  useFinishOnce(finished, () => onFinish("matching", points, max, points + bonusXp));
+
+  // Saved after every guess and hint; the saver debounces the writes.
+  useEffect(() => {
+    if (finished) return;
+    onSave({
+      index: settled,
+      points,
+      bonusXp,
+      streak: controls.progress.streak,
+      bestStreak: controls.progress.bestStreak,
+      item: { pairs, picked: picked ?? undefined },
+      savedAt: "",
+    });
+  }, [pairs, picked, bonusXp, finished, settled, points, controls.progress, onSave]);
+
+  useFinishOnce(finished, () => {
+    onSave(null);
+    onFinish("matching", points, max, points + bonusXp);
+  });
 
   const taken = new Set(pairs.flatMap((p, i) => (p.status === "open" ? [] : [i])));
 
   function restart() {
+    onSave(null);
     setPairs(fresh());
     setPicked(null);
     setWrongExample(null);
@@ -351,6 +467,7 @@ export function StrategyMatch({ worksheet, coach, controls, best, onFinish, onEx
         xp={controls.progress.xp}
         streak={controls.progress.streak}
         onExit={onExit}
+        onRestart={resumed && runHasProgress(resumed) ? restart : undefined}
       />
       <p className="text-sm text-muted-foreground">
         Tap a strategy, then tap the example from the discussion that shows it.

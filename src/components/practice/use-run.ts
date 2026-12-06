@@ -17,10 +17,16 @@ export interface RunControls {
 
 /**
  * XP and the first-try streak, kept across the three exercises of one visit.
- * `savedXp` seeds the XP with what earlier visits earned on this worksheet.
+ * `savedXp` seeds the XP with what earlier visits earned on this worksheet
+ * (the worksheet total plus whatever is banked in paused runs); `savedStreak`
+ * continues the streak of a run being resumed.
  */
-export function useProgress(savedXp = 0): RunControls {
-  const [progress, setProgress] = useState<Progress>({ xp: savedXp, streak: 0, bestStreak: 0 });
+export function useProgress(savedXp = 0, savedStreak = 0): RunControls {
+  const [progress, setProgress] = useState<Progress>({
+    xp: savedXp,
+    streak: savedStreak,
+    bestStreak: savedStreak,
+  });
   const award = useCallback((points: number, firstTry: boolean) => {
     let bonus = 0;
     setProgress((prev) => {
@@ -37,11 +43,17 @@ export function useProgress(savedXp = 0): RunControls {
   return { progress, award };
 }
 
+export interface RunPosition {
+  index?: number;
+  points?: number;
+  bonusXp?: number;
+}
+
 /** Points and position within one exercise run. */
-export function useRun(total: number) {
-  const [index, setIndex] = useState(0);
-  const [points, setPoints] = useState(0);
-  const [bonusXp, setBonusXp] = useState(0);
+export function useRun(total: number, initial?: RunPosition | null) {
+  const [index, setIndex] = useState(initial?.index ?? 0);
+  const [points, setPoints] = useState(initial?.points ?? 0);
+  const [bonusXp, setBonusXp] = useState(initial?.bonusXp ?? 0);
   const [finished, setFinished] = useState(false);
   const [round, setRound] = useState(0);
 

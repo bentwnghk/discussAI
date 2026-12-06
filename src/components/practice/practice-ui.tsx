@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowLeft, Flame, Lightbulb, Loader2, Sparkles, Star, Zap } from "lucide-react";
+import { ArrowLeft, Flame, Lightbulb, Loader2, RotateCcw, Sparkles, Star, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCredits } from "@/hooks/use-credits";
 import { cn, formatCredits } from "@/lib/utils";
@@ -220,6 +220,7 @@ export function ExerciseHeader({
   streak,
   backHref,
   onExit,
+  onRestart,
 }: {
   exercise: WorksheetExercise;
   title: string;
@@ -230,6 +231,8 @@ export function ExerciseHeader({
   streak: number;
   backHref?: string;
   onExit?: () => void;
+  /** Offered when the run was resumed: throws the paused run away and starts fresh. */
+  onRestart?: () => void;
 }) {
   const accent = ACCENTS[exercise];
   const percent = total > 0 ? Math.round((index / total) * 100) : 0;
@@ -267,9 +270,17 @@ export function ExerciseHeader({
           transition={{ type: "spring", stiffness: 160, damping: 22 }}
         />
       </div>
-      <p className="text-right text-xs text-muted-foreground">
-        {Math.min(index + 1, total)} / {total}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          {Math.min(index + 1, total)} / {total}
+        </p>
+        {onRestart && (
+          <Button variant="ghost" size="xs" onClick={onRestart} className="text-muted-foreground">
+            <RotateCcw className="size-3" />
+            Start over
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

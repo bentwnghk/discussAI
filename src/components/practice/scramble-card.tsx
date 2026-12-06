@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { CheckCircle2, ChevronRight, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import {
   itemPoints,
   orderHint,
 } from "@/lib/worksheet/practice";
+import type { PracticeItemState } from "@/types";
 
 interface ScrambleCardProps {
   tiles: string[];
@@ -31,6 +32,10 @@ interface ScrambleCardProps {
   onDone: (points: number, firstTry: boolean) => void;
   isLast: boolean;
   onNext: () => void;
+  /** Where this item was left, when the run is being resumed. */
+  initial?: PracticeItemState | null;
+  /** Reports the item's state so the run can be saved and resumed later. */
+  onItemState?: (state: PracticeItemState) => void;
 }
 
 type Drag = { from: "pool" | "answer"; tile: number };
@@ -45,14 +50,20 @@ export function ScrambleCard({
   onDone,
   isLast,
   onNext,
+  initial,
+  onItemState,
 }: ScrambleCardProps) {
   /** Tile indexes in the order the student placed them. */
-  const [order, setOrder] = useState<number[]>([]);
-  const [placedOk, setPlacedOk] = useState<boolean[] | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const [hints, setHints] = useState(0);
+  const [order, setOrder] = useState<number[]>(() =>
+    (initial?.order ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < tiles.length)
+  );
+  const [placedOk, setPlacedOk] = useState<boolean[] | null>(initial?.placedOk ?? null);
+  const [attempt, setAttempt] = useState(initial?.attempt ?? 0);
+  const [hints, setHints] = useState(initial?.hints ?? 0);
   const [hintLine, setHintLine] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<{ points: number; solved: boolean } | null>(null);
+  const [outcome, setOutcome] = useState<{ points: number; solved: boolean } | null>(
+    initial?.outcome ?? null
+  );
   const [shake, setShake] = useState(0);
   const drag = useRef<Drag | null>(null);
   const feedback = useCoachMessage(coach.ask);
@@ -61,6 +72,11 @@ export function ScrambleCard({
   const done = outcome !== null;
   const pool = tiles.map((_, i) => i).filter((i) => !order.includes(i));
   const full = order.length === tiles.length;
+
+  // The run's snapshot of this item, kept current for the next save.
+  useEffect(() => {
+    onItemState?.({ order, placedOk: placedOk ?? undefined, attempt, hints, outcome });
+  }, [onItemState, order, placedOk, attempt, hints, outcome]);
 
   function edit(next: number[]) {
     setOrder(next);

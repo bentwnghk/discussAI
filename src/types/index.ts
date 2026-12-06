@@ -78,6 +78,8 @@ export interface Worksheet {
   scores?: PracticeScores;
   /** XP earned online, kept across visits; a new worksheet starts at 0. */
   xp?: number;
+  /** Where the student stopped in each exercise, so they can pick up again. */
+  runs?: PracticeRuns;
   /** Per transcript turn, the indexes of the words to blank out (see `tokenize`). */
   blanks: number[][];
   prompts: WorksheetPrompt[];
@@ -101,6 +103,46 @@ export interface PracticeScore {
 }
 
 export type PracticeScores = Partial<Record<WorksheetExercise, PracticeScore>>;
+
+/** What one item of a paused run looked like when the student left. */
+export interface PracticeItemState {
+  /** Typed answers (fill in the blanks, translation) or placed tile indexes (scramble). */
+  values?: string[];
+  /** Blank positions already graded right. */
+  locked?: boolean[];
+  /** The per-blank result of the last check. */
+  verdicts?: ("correct" | "almost" | "wrong" | "empty" | null)[];
+  /** The attempt (1-based) each blank was solved at; 0 means still open. */
+  solvedAt?: number[];
+  /** Tries used on the item so far. */
+  attempt?: number;
+  hints?: number;
+  /** Scramble: the sentence built so far, as tile indexes. */
+  order?: number[];
+  /** Scramble: per-position correctness of the last check. */
+  placedOk?: boolean[];
+  /** Matching: progress per strategy. */
+  pairs?: { attempts: number; hints: number; status: "open" | "right" | "revealed"; points: number }[];
+  /** Matching: the strategy the student had selected. */
+  picked?: number;
+  /** Set on a finished item that is waiting for "Next". */
+  outcome?: { points: number; solved: boolean } | null;
+}
+
+/** A paused run: the position and points the student left off at. */
+export interface PracticeRun {
+  /** Item position in the run; for matching, the number of strategies settled. */
+  index: number;
+  points: number;
+  bonusXp: number;
+  streak: number;
+  bestStreak: number;
+  /** The item in progress, or its finished state waiting for "Next"; null between items. */
+  item: PracticeItemState | null;
+  savedAt: string;
+}
+
+export type PracticeRuns = Partial<Record<WorksheetExercise, PracticeRun>>;
 
 /** What the history page needs to know about a stored worksheet. */
 export type WorksheetSummaries = Partial<

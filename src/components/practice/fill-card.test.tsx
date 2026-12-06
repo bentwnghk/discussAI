@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { FillCard } from "@/components/practice/fill-card";
 import { ScrambleCard } from "@/components/practice/scramble-card";
 import { stubMatchMedia } from "@/test/client";
+import type { PracticeItemState } from "@/types";
 
 vi.mock("@/hooks/use-credits", () => ({ useCredits: () => ({ refreshBalance: vi.fn() }) }));
 
@@ -177,5 +178,135 @@ describe("ScrambleCard", () => {
     tap("phones");
     tap("phones");
     expect(screen.getByText(/Tap the words below/)).toBeTruthy();
+  });
+});
+
+describe("FillCard resume", () => {
+  const snapshot: PracticeItemState = {
+    values: ["ban", "reduce"],
+    locked: [true, false],
+    verdicts: ["correct", "wrong"],
+    solvedAt: [1, 99],
+    attempt: 1,
+    hints: 1,
+    outcome: null,
+  };
+
+  function renderResumed(onDone = vi.fn(), onItemState = vi.fn()) {
+    render(
+      <FillCard
+        parts={PARTS}
+        answers={["ban", "improve"]}
+        kind="blank"
+        ref_={{ turn: 0 }}
+        coach={coach}
+        top={null}
+        onDone={onDone}
+        isLast={false}
+        onNext={vi.fn()}
+        initial={snapshot}
+        onItemState={onItemState}
+      />
+    );
+    return { onDone, onItemState };
+  }
+
+  test("restores the typed words, the locked blank and the try count", () => {
+    renderResumed();
+    expect((screen.getByLabelText("Blank 1") as HTMLInputElement).value).toBe("ban");
+    expect((screen.getByLabelText("Blank 1") as HTMLInputElement).readOnly).toBe(true);
+    expect((screen.getByLabelText("Blank 2") as HTMLInputElement).value).toBe("reduce");
+    // One try was already used, so the button offers the second one.
+    expect(screen.getByRole("button", { name: /Check again/ })).toBeTruthy();
+  });
+
+  test("finishing the resumed item scores the whole item, not just the rest", async () => {
+    const { onDone } = renderResumed();
+    type("Blank 2", "improve");
+    fireEvent.click(screen.getByRole("button", { name: /Check again/ }));
+    // First blank solved on try 1, second on try 2, one hint: (10 + 5) / 2 - 2 = 5.5 -> 6
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(6, false));
+  });
+
+  test("reports its state upward as it changes", () => {
+    const { onItemState } = renderResumed();
+    expect(onItemState).toHaveBeenCalledWith(
+      expect.objectContaining({ attempt: 1, hints: 1, values: ["ban", "reduce"] })
+    );
+  });
+
+  test("an item that was finished before the save keeps its Next step", () => {
+    const onNext = vi.fn();
+    render(
+      <FillCard
+        parts={PARTS}
+        answers={["ban", "improve"]}
+        kind="blank"
+        ref_={{ turn: 0 }}
+        coach={coach}
+        top={null}
+        onDone={vi.fn()}
+        isLast
+        onNext={onNext}
+        initial={{ ...snapshot, attempt: 2, outcome: { points: 5, solved: false } }}
+      />
+    );
+    expect(screen.getByText(/The answer: ban, improve/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /See my score/ }));
+    expect(onNext).toHaveBeenCalled();
+  });
+});
+
+describe("ScrambleCard resume", () => {
+  const tiles = ["students.", "phones", "many", "distract"];
+  const words = ["phones", "distract", "many", "students."];
+
+  test("restores the tiles placed so far", () => {
+    const onItemState = vi.fn();
+    render(
+      <ScrambleCard
+        tiles={tiles}
+        words={words}
+        english="Phones distract many students."
+        chinese="手機令學生分心。"
+        ref_={{ prompt: 0, idea: 0, sentence: 0 }}
+        coach={coach}
+        onDone={vi.fn()}
+        isLast
+        onNext={vi.fn()}
+        initial={{ order: [1, 3], attempt: 0, hints: 1 }}
+        onItemState={onItemState}
+      />
+    );
+    // Placed tiles appear in the answer area; the rest stay in the bank.
+    const placed = screen.getByRole("button", { name: "phones" }).closest("[aria-label='Your sentence']");
+    expect(placed).toBeTruthy();
+    expect(placed?.textContent).toContain("distract");
+    // One hint was already used on this item.
+    expect(screen.getByRole("button", { name: /Hint \(2 left\)/ })).toBeTruthy();
+    expect(onItemState).toHaveBeenCalledWith(expect.objectContaining({ order: [1, 3], hints: 1 }));
+  });
+
+  test("finishing a resumed attempt scores on top of the saved run", async () => {
+    const onDone = vi.fn();
+    render(
+      <ScrambleCard
+        tiles={tiles}
+        words={words}
+        english="Phones distract many students."
+        chinese="手機令學生分心。"
+        ref_={{ prompt: 0, idea: 0, sentence: 0 }}
+        coach={coach}
+        onDone={onDone}
+        isLast
+        onNext={vi.fn()}
+        initial={{ order: [1, 3], attempt: 1, hints: 0 }}
+      />
+    );
+    // The first two tiles are placed; add the rest in the right order.
+    fireEvent.click(screen.getByRole("button", { name: "many" }));
+    fireEvent.click(screen.getByRole("button", { name: "students." }));
+    fireEvent.click(screen.getByRole("button", { name: /Check again/ }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(5, false));
   });
 });
