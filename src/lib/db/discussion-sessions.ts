@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, sql } from "drizzle-orm";
 import { getGenerationCost, getResponseCost } from "@/lib/db/credits";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
 import type {
@@ -31,6 +31,7 @@ const summaryColumns = {
   creditsUsed: discussionSessions.creditsUsed,
   adjustmentsCreditsUsed: discussionSessions.adjustmentsCreditsUsed,
   playbackCreditsUsed: discussionSessions.playbackCreditsUsed,
+  practiceCreditsUsed: discussionSessions.practiceCreditsUsed,
   lastAdjustedAt: discussionSessions.lastAdjustedAt,
   createdAt: discussionSessions.createdAt,
 };
@@ -63,6 +64,29 @@ export async function listSessionSummaries(
     lastAdjustedAt: session.lastAdjustedAt?.toISOString() ?? null,
     createdAt: session.createdAt.toISOString(),
   }));
+}
+
+/**
+ * Adds `delta` to the session's practice tutor spend and returns the new total,
+ * or null when there is no such session for that user (or delta is zero).
+ * Clamped at zero so a refund can never push the total negative.
+ */
+export async function attributePracticeSpend(
+  userId: string,
+  sessionId: string,
+  delta: number
+): Promise<number | null> {
+  if (delta === 0) return null;
+  const [row] = await db
+    .update(discussionSessions)
+    .set({
+      practiceCreditsUsed: sql`GREATEST(${discussionSessions.practiceCreditsUsed} + ${delta}, 0)`,
+    })
+    .where(
+      and(eq(discussionSessions.id, sessionId), eq(discussionSessions.userId, userId))
+    )
+    .returning({ practiceCreditsUsed: discussionSessions.practiceCreditsUsed });
+  return row?.practiceCreditsUsed ?? null;
 }
 
 /** Only the creation times and best scores: the worksheets themselves stay on the server. */
@@ -122,6 +146,7 @@ export async function getSessionDetail(
     creditsUsed: session.creditsUsed,
     adjustmentsCreditsUsed: session.adjustmentsCreditsUsed,
     playbackCreditsUsed: session.playbackCreditsUsed,
+    practiceCreditsUsed: session.practiceCreditsUsed,
     lastAdjustedAt: session.lastAdjustedAt?.toISOString() ?? null,
     createdAt: session.createdAt.toISOString(),
     inputText: session.inputText,
@@ -137,7 +162,8 @@ export async function getSessionDetail(
       Math.round(
         (generationCost +
           session.adjustmentsCreditsUsed +
-          session.playbackCreditsUsed) *
+          session.playbackCreditsUsed +
+          session.practiceCreditsUsed) *
           10
       ) / 10,
     audioExpiresAt: session.audioUrl

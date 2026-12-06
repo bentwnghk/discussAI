@@ -45,6 +45,7 @@ interface DiscussionRow {
   creditsUsed: number | null;
   adjustmentsCreditsUsed: number;
   playbackCreditsUsed: number;
+  practiceCreditsUsed: number;
   lastAdjustedAt: string | null;
 }
 
@@ -191,6 +192,8 @@ export default function AdminDashboardPage() {
   );
   const [detailLoading, setDetailLoading] = useState(false);
   const [nowMs, setNowMs] = useState(Date.now);
+  // Which dashboard tab is open: the Usage tab polls its table while on screen.
+  const [activeTab, setActiveTab] = useState("usage");
   const initialLoad = useRef(true);
 
   useEffect(() => {
@@ -240,61 +243,62 @@ export default function AdminDashboardPage() {
     [sSortBy]
   );
 
+  // The three dashboard lists. Extracted so the Usage tab's polling can
+  // re-run just the discussions fetch without reloading the whole dashboard.
+  const loadDiscussions = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({
+        sortBy: dSortBy,
+        sortOrder: dSortDesc ? "desc" : "asc",
+        q: search,
+      });
+      const res = await fetch(`/api/admin/discussions?${params}`);
+      if (res.ok) {
+        const data = await res.json();
+        setDiscussions(data.discussions || []);
+        if (data.generationCost) setGenerationCost(data.generationCost);
+        if (data.responseCost) setResponseCost(data.responseCost);
+      }
+    } catch {}
+  }, [dSortBy, dSortDesc, search]);
+
+  const loadPurchases = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({
+        sortBy: pSortBy,
+        sortOrder: pSortDesc ? "desc" : "asc",
+      });
+      const res = await fetch(`/api/admin/purchases?${params}`);
+      if (res.ok) {
+        const data = await res.json();
+        setPurchases(data.purchases || []);
+        setMonthlyLedger(data.monthlyLedger || []);
+      }
+    } catch {}
+  }, [pSortBy, pSortDesc]);
+
+  const loadSignIns = useCallback(async () => {
+    try {
+      const params = new URLSearchParams({
+        sortBy: sSortBy,
+        sortOrder: sSortDesc ? "desc" : "asc",
+      });
+      const res = await fetch(`/api/admin/sign-ins?${params}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSignIns(data.signIns || []);
+      }
+    } catch {}
+  }, [sSortBy, sSortDesc]);
+
+  // Load on mount (all three lists, then lift the loading screen) and again
+  // whenever a sort or the search changes.
   useEffect(() => {
-    let cancelled = false;
-    async function loadDiscussions() {
-      try {
-        const params = new URLSearchParams({
-          sortBy: dSortBy,
-          sortOrder: dSortDesc ? "desc" : "asc",
-          q: search,
-        });
-        const res = await fetch(`/api/admin/discussions?${params}`);
-        if (res.ok && !cancelled) {
-          const data = await res.json();
-          setDiscussions(data.discussions || []);
-          if (data.generationCost) setGenerationCost(data.generationCost);
-          if (data.responseCost) setResponseCost(data.responseCost);
-        }
-      } catch {}
-    }
-
-    async function loadPurchases() {
-      try {
-        const params = new URLSearchParams({
-          sortBy: pSortBy,
-          sortOrder: pSortDesc ? "desc" : "asc",
-        });
-        const res = await fetch(`/api/admin/purchases?${params}`);
-        if (res.ok && !cancelled) {
-          const data = await res.json();
-          setPurchases(data.purchases || []);
-          setMonthlyLedger(data.monthlyLedger || []);
-        }
-      } catch {}
-    }
-
-    async function loadSignIns() {
-      try {
-        const params = new URLSearchParams({
-          sortBy: sSortBy,
-          sortOrder: sSortDesc ? "desc" : "asc",
-        });
-        const res = await fetch(`/api/admin/sign-ins?${params}`);
-        if (res.ok && !cancelled) {
-          const data = await res.json();
-          setSignIns(data.signIns || []);
-        }
-      } catch {}
-    }
-
     if (initialLoad.current) {
+      initialLoad.current = false;
       Promise.all([loadDiscussions(), loadPurchases(), loadSignIns()]).finally(
         () => {
-          if (!cancelled) {
-            setLoading(false);
-            initialLoad.current = false;
-          }
+          setLoading(false);
         }
       );
     } else {
@@ -302,11 +306,24 @@ export default function AdminDashboardPage() {
       loadPurchases();
       loadSignIns();
     }
+  }, [loadDiscussions, loadPurchases, loadSignIns]);
 
-    return () => {
-      cancelled = true;
+  // Light polling for the Usage tab: refresh its table every 30 s while the
+  // dashboard is on screen, and once when the admin comes back to the browser
+  // tab, so credits spent elsewhere (online practice, listen-aloud,
+  // adjustments) show up without a reload.
+  useEffect(() => {
+    if (activeTab !== "usage") return;
+    const refresh = () => {
+      if (document.visibilityState === "visible") loadDiscussions();
     };
-  }, [dSortBy, dSortDesc, pSortBy, pSortDesc, sSortBy, sSortDesc, search]);
+    const timer = setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [activeTab, loadDiscussions]);
 
   const openDetail = useCallback((id: string) => {
     setDetailId(id);
@@ -347,7 +364,8 @@ export default function AdminDashboardPage() {
       (d.creditsUsed ??
         (d.sessionType === "response" ? responseCost : generationCost)) +
       (d.adjustmentsCreditsUsed ?? 0) +
-      (d.playbackCreditsUsed ?? 0),
+      (d.playbackCreditsUsed ?? 0) +
+      (d.practiceCreditsUsed ?? 0),
     [responseCost, generationCost]
   );
 
@@ -436,7 +454,7 @@ export default function AdminDashboardPage() {
         <h1 className="text-2xl font-bold">Admin Dashboard</h1>
       </div>
 
-      <Tabs defaultValue="usage">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
           <TabsTrigger value="usage" className="gap-1.5">
             <Coins className="h-4 w-4" />

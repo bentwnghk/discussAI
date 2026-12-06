@@ -201,6 +201,8 @@ export interface SessionSummary {
   adjustmentsCreditsUsed: number;
   /** Credits spent on listen-aloud clicks in the study notes. */
   playbackCreditsUsed: number;
+  /** Credits spent on the online practice tutor (hints, feedback, answer checks). */
+  practiceCreditsUsed: number;
   lastAdjustedAt: string | null;
   createdAt: string;
 }
@@ -221,7 +223,7 @@ export interface SessionDetail extends SessionSummary {
   accessCode: string | null;
   /** Cost of the original generation: the recorded cost, or today's default. */
   generationCost: number;
-  /** generationCost plus every level adjustment and listen-aloud click. */
+  /** generationCost plus every level adjustment, listen-aloud click and practice tutor call. */
   totalCreditsUsed: number;
   audioExpiresAt: string | null;
 }

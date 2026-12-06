@@ -289,7 +289,8 @@ export function HistoryList({
                                   ? responseCost
                                   : generationCost)) +
                                 (item.adjustmentsCreditsUsed ?? 0) +
-                                (item.playbackCreditsUsed ?? 0)
+                                (item.playbackCreditsUsed ?? 0) +
+                                (item.practiceCreditsUsed ?? 0)
                             )}
                           </Badge>
                         )}

@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
 import { getUserApiKey } from "@/lib/db/user-api-key";
 import { deductCredits, getPracticeCoachCost, refundCredits } from "@/lib/db/credits";
+import { attributePracticeSpend } from "@/lib/db/discussion-sessions";
 import { generatePracticeCoaching } from "@/lib/ai/dialogue-generator";
 import { coachRequestSchema, describeCoachItem } from "@/lib/worksheet/coach";
 import { resolveVersion, resolveWorksheet } from "@/lib/worksheet/version";
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest) {
   const apiKey = await getUserApiKey(userId);
   const cost = apiKey ? 0 : getPracticeCoachCost();
   let transactionId: string | undefined;
+  let practiceCreditsUsed: number | null = null;
   if (cost > 0) {
     const deduction = await deductCredits(
       userId,
@@ -65,6 +67,8 @@ export async function POST(req: NextRequest) {
       );
     }
     transactionId = deduction.transactionId;
+    // Book the charge against the session so its credit badge includes it.
+    practiceCreditsUsed = await attributePracticeSpend(userId, saved.id, cost);
   }
 
   try {
@@ -79,11 +83,12 @@ export async function POST(req: NextRequest) {
       },
       apiKey ?? undefined
     );
-    return NextResponse.json({ ...coaching, creditsConsumed: cost });
+    return NextResponse.json({ ...coaching, creditsConsumed: cost, practiceCreditsUsed });
   } catch (error) {
     console.error("Practice coach error:", error);
     if (transactionId) {
       await refundCredits(userId, cost, "Refund: practice help failed", transactionId).catch(() => {});
+      await attributePracticeSpend(userId, saved.id, -cost).catch(() => {});
     }
     return NextResponse.json(
       { error: "The tutor could not answer just now. Try again.", refunded: !!transactionId },

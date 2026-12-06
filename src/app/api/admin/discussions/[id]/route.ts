@@ -46,7 +46,8 @@ export async function GET(
         Math.round(
           (baseGenerationCost +
             result.adjustmentsCreditsUsed +
-            result.playbackCreditsUsed) *
+            result.playbackCreditsUsed +
+            result.practiceCreditsUsed) *
             10
         ) / 10,
       audioExpiresAt,

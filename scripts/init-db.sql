@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS "discussion_sessions" (
   "creditsUsed" INTEGER,
   "adjustmentsCreditsUsed" INTEGER NOT NULL DEFAULT 0,
   "playbackCreditsUsed" NUMERIC(12,1) NOT NULL DEFAULT 0,
+  "practiceCreditsUsed" NUMERIC(12,1) NOT NULL DEFAULT 0,
   "lastAdjustedAt" TIMESTAMP,
   "createdAt" TIMESTAMP NOT NULL DEFAULT NOW()
 );

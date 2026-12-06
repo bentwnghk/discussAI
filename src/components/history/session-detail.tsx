@@ -202,7 +202,8 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
                       Math.round(
                         (prev.generationCost +
                           prev.adjustmentsCreditsUsed +
-                          playbackCreditsUsed) *
+                          playbackCreditsUsed +
+                          prev.practiceCreditsUsed) *
                           10
                       ) / 10,
                   }
@@ -219,7 +220,8 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
                       Math.round(
                         (prev.generationCost +
                           adjustmentsCreditsUsed +
-                          prev.playbackCreditsUsed) *
+                          prev.playbackCreditsUsed +
+                          prev.practiceCreditsUsed) *
                           10
                       ) / 10,
                     lastAdjustedAt,
@@ -245,7 +247,11 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
                       adjustmentsCreditsUsed,
                       totalCreditsUsed:
                         Math.round(
-                          (prev.generationCost + adjustmentsCreditsUsed + prev.playbackCreditsUsed) * 10
+                          (prev.generationCost +
+                            adjustmentsCreditsUsed +
+                            prev.playbackCreditsUsed +
+                            prev.practiceCreditsUsed) *
+                            10
                         ) / 10,
                     }
                   : prev

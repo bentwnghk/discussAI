@@ -80,6 +80,8 @@ export const discussionSessions = pgTable("discussion_sessions", {
   creditsUsed: integer("creditsUsed"),
   adjustmentsCreditsUsed: integer("adjustmentsCreditsUsed").notNull().default(0),
   playbackCreditsUsed: numeric("playbackCreditsUsed", { precision: 12, scale: 1, mode: "number" }).notNull().default(0),
+  // Credits spent on the online practice tutor (hints, feedback, answer checks).
+  practiceCreditsUsed: numeric("practiceCreditsUsed", { precision: 12, scale: 1, mode: "number" }).notNull().default(0),
   lastAdjustedAt: timestamp("lastAdjustedAt", { mode: "date" }),
   createdAt: timestamp("createdAt", { mode: "date" }).defaultNow().notNull(),
 });
