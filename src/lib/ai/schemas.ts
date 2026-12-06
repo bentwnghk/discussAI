@@ -184,6 +184,12 @@ export const worksheetDraftSchema = z.object({
     .max(8),
 });
 
+export const answerJudgeSchema = z.object({
+  accepted: z
+    .array(z.boolean())
+    .describe("One entry per blank, in order: true when the student's word is an acceptable answer there"),
+});
+
 export const practiceCoachSchema = z.object({
   message: z
     .string()

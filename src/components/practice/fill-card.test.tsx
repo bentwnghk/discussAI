@@ -17,7 +17,8 @@ const PARTS = [
 ];
 
 const ask = vi.fn();
-const coach = { ask, cost: 0.1 };
+const judge = vi.fn();
+const coach = { ask, judge, cost: 0.1 };
 
 function renderFill(onDone = vi.fn(), onNext = vi.fn()) {
   render(
@@ -42,6 +43,8 @@ const type = (label: string, value: string) =>
 beforeEach(() => {
   stubMatchMedia();
   ask.mockReset();
+  judge.mockReset();
+  judge.mockResolvedValue(null);
   ask.mockResolvedValue({ message: "Because it fits.", chinese: "因為合適。" });
 });
 afterEach(cleanup);
@@ -308,5 +311,39 @@ describe("ScrambleCard resume", () => {
     fireEvent.click(screen.getByRole("button", { name: "students." }));
     fireEvent.click(screen.getByRole("button", { name: /Check again/ }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(5, false));
+  });
+
+  test("a translation accepts a word the AI judges to fit, but a blank sentence does not ask the AI", async () => {
+    judge.mockResolvedValue([true]);
+    const onDone = vi.fn();
+    render(
+      <FillCard
+        parts={[
+          { text: "", blank: true },
+          { text: " people may feel lonely.", blank: false },
+        ]}
+        answers={["Older"]}
+        kind="translate"
+        ref_={{ prompt: 0, idea: 0, sentence: 0 }}
+        coach={coach}
+        top={<p>top</p>}
+        onDone={onDone}
+        isLast={false}
+        onNext={vi.fn()}
+      />
+    );
+    type("Blank 1", "Elderly");
+    fireEvent.click(screen.getByRole("button", { name: /^Check/ }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(10, true));
+    expect(judge).toHaveBeenCalledWith({ prompt: 0, idea: 0, sentence: 0 }, ["Elderly"]);
+
+    cleanup();
+    judge.mockClear();
+    renderFill();
+    type("Blank 1", "ban");
+    type("Blank 2", "wrong");
+    fireEvent.click(screen.getByRole("button", { name: /^Check/ }));
+    await screen.findByText(/Not quite/);
+    expect(judge).not.toHaveBeenCalled();
   });
 });

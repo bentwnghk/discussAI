@@ -47,6 +47,8 @@ export interface CoachQuestion {
   kind: "blank" | "scramble" | "translate" | "match";
   ref: { turn?: number; prompt?: number; idea?: number; sentence?: number; pair?: number };
   answer: string[];
+  /** translate: blanks accepted as right although they differ from the worksheet's word. */
+  alternatives?: number[];
   correct?: boolean;
   final?: boolean;
   hintLevel?: number;
@@ -96,7 +98,27 @@ export function useCoach(sessionId: string, level: ContentLevel) {
     [sessionId, level, refreshBalance]
   );
 
-  return { ask, cost };
+  /** Which typed words the AI accepts for a translation's blanks; null when it could not tell. */
+  const judge = useCallback(
+    async (ref: CoachQuestion["ref"], answer: string[]): Promise<boolean[] | null> => {
+      try {
+        const res = await fetch("/api/worksheet/judge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, level, ref, answer }),
+        });
+        const data = await res.json().catch(() => ({}));
+        refreshBalance();
+        if (!res.ok || !Array.isArray(data.accepted)) return null;
+        return data.accepted.map((value: unknown) => value === true);
+      } catch {
+        return null;
+      }
+    },
+    [sessionId, level, refreshBalance]
+  );
+
+  return { ask, judge, cost };
 }
 
 export type CoachState =

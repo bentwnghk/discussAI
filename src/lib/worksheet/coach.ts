@@ -24,6 +24,8 @@ export const coachRequestSchema = z.object({
   /** feedback: whether the answer was right, and whether this was the last try. */
   correct: z.boolean().optional(),
   final: z.boolean().optional(),
+  /** translate: 0-based blanks whose word differs from the worksheet's but was accepted as right. */
+  alternatives: z.array(z.number().int().min(0).max(59)).max(60).optional(),
   /** hint: how many hints this item has had, this one included. */
   hintLevel: z.number().int().min(1).max(3).optional(),
 });
@@ -40,6 +42,8 @@ export interface CoachItem {
   correctAnswer: string;
   /** What the student answered; empty before the first try. */
   studentAnswer: string;
+  /** Words the student chose that differ from the worksheet's but were accepted as right. */
+  acceptedAlternatives?: string;
 }
 
 const MAX_NOTES = 2500;
@@ -91,12 +95,17 @@ export function describeCoachItem(
         studentAnswer: answer.join(" "),
       };
     }
+    const accepted = [...new Set(request.alternatives ?? [])]
+      .filter((i) => i < found.answers.length && answer[i]?.trim())
+      .sort((a, b) => a - b)
+      .map((i) => `blank ${i + 1}: "${answer[i].trim()}" instead of "${found.answers[i]}"`);
     return {
       exercise: "Translation: fill the blanks of the English sentence",
       task: `The student reads the Chinese sentence and types the missing words, in order, into: "${withBlanks(found.parts)}"`,
       context,
       correctAnswer: found.answers.join(", "),
       studentAnswer: answer.join(", "),
+      ...(accepted.length > 0 ? { acceptedAlternatives: accepted.join("; ") } : {}),
     };
   }
 

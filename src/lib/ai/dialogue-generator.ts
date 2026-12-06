@@ -1,7 +1,7 @@
 import { NoObjectGeneratedError, generateObject } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
-import { adjustedContentSchema, dialogueSchema, worksheetDraftSchema, practiceCoachSchema, individualResponseSchema, questionExtractionSchema, wizardPromptsSchema } from "./schemas";
-import { buildPracticeCoachPrompt, buildWorksheetPrompt, buildAdjustPrompt, buildDialoguePrompt, buildIndividualResponsePrompt, QUESTION_EXTRACTION_SYSTEM, buildQuestionExtractionPrompt, WIZARD_PROMPTS_SYSTEM, buildWizardPromptsPrompt } from "./prompts";
+import { adjustedContentSchema, dialogueSchema, worksheetDraftSchema, practiceCoachSchema, answerJudgeSchema, individualResponseSchema, questionExtractionSchema, wizardPromptsSchema } from "./schemas";
+import { buildPracticeCoachPrompt, buildAnswerJudgePrompt, buildWorksheetPrompt, buildAdjustPrompt, buildDialoguePrompt, buildIndividualResponsePrompt, QUESTION_EXTRACTION_SYSTEM, buildQuestionExtractionPrompt, WIZARD_PROMPTS_SYSTEM, buildWizardPromptsPrompt } from "./prompts";
 import { normalizeLearningNotes } from "./notes-formatter";
 import { getFallbackModel } from "./models";
 import { buildWorksheet } from "@/lib/worksheet/build";
@@ -372,6 +372,33 @@ export async function generatePracticeCoaching(
     })
   );
   return { message: object.message.trim(), chinese: object.chinese.trim() };
+}
+
+/** Which typed words fit their blanks of a translation sentence, whether or not they are the model answers. */
+export async function judgeBlankAnswers(
+  params: Parameters<typeof buildAnswerJudgePrompt>[0],
+  apiKey?: string
+): Promise<boolean[]> {
+  const openai = getOpenAIClient(apiKey);
+  const modelId =
+    process.env.OPENAI_MODEL_PRACTICE || process.env.OPENAI_MODEL_WORKSHEET || getFallbackModel();
+  const isReasoning = isReasoningModel(modelId);
+  const { system, user } = buildAnswerJudgePrompt(params);
+
+  const { object } = await withLengthRetry(isReasoning ? 4000 : 300, (maxOutputTokens) =>
+    generateObject({
+      model: openai.chat(modelId),
+      schema: answerJudgeSchema,
+      system,
+      prompt: user,
+      ...(isReasoning ? {} : { temperature: 0 }),
+      maxOutputTokens,
+      maxRetries: 1,
+      providerOptions: getReasoningProviderOptions(),
+      experimental_repairText: repairModelText,
+    })
+  );
+  return params.modelAnswers.map((_, i) => object.accepted[i] === true);
 }
 
 export async function extractQuestions(

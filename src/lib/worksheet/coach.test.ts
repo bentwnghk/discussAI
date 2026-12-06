@@ -84,6 +84,19 @@ describe("describeCoachItem", () => {
     expect(item?.correctAnswer).toBe("improves, concentration");
   });
 
+  test("a translation: words accepted in place of the worksheet's are passed on as alternatives", () => {
+    const item = describeCoachItem(
+      request({
+        kind: "translate",
+        ref: { prompt: 0, idea: 0, sentence: 1 },
+        answer: ["improves", "focus"],
+        alternatives: [1, 7],
+      }),
+      ITEMS, NOTES, WORKSHEET
+    );
+    expect(item?.acceptedAlternatives).toBe('blank 2: "focus" instead of "concentration"');
+  });
+
   test("a match: names what the chosen example actually shows", () => {
     const item = describeCoachItem(request({ kind: "match", ref: { pair: 0 }, answer: ["1"] }), ITEMS, NOTES, WORKSHEET);
     expect(item?.correctAnswer).toContain("Yes, but it is hard.");

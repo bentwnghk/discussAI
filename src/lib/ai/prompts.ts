@@ -577,6 +577,30 @@ Write only these three fields.`;
   };
 }
 
+export const SYSTEM_PROMPT_ANSWER_JUDGE = `You are a fair English teacher marking a translation exercise for Hong Kong secondary students. The student fills the blanks of an English sentence that translates a Chinese sentence. The worksheet has one model answer per blank, but any other word or phrase that makes the finished sentence correct, natural and faithful to the Chinese meaning must also be accepted (for example a synonym such as "elderly" for "older"). Reject a word that is misspelled, has the wrong grammatical form, changes the meaning, or makes the sentence unnatural. Judge each blank with the student's words in all the blanks.`;
+
+export function buildAnswerJudgePrompt(params: {
+  question: string;
+  chinese: string;
+  sentence: string;
+  modelAnswers: string[];
+  studentAnswers: string[];
+}): { system: string; user: string } {
+  const list = (words: string[]) => words.map((word, i) => `${i + 1}. ${word || "(empty)"}`).join("\n");
+  const user = `<discussion_question>${params.question}</discussion_question>
+<chinese>${params.chinese}</chinese>
+<sentence_with_blanks>${params.sentence}</sentence_with_blanks>
+<model_answers>
+${list(params.modelAnswers)}
+</model_answers>
+<student_answers>
+${list(params.studentAnswers)}
+</student_answers>
+
+For each blank, in order, decide whether the student's answer is acceptable. Reply with a JSON object with one field, "accepted": an array of exactly ${params.modelAnswers.length} booleans.`;
+  return { system: SYSTEM_PROMPT_ANSWER_JUDGE, user };
+}
+
 export const SYSTEM_PROMPT_PRACTICE_COACH = `You are a warm, encouraging English tutor for Hong Kong secondary students preparing for the HKDSE oral exam. A student is playing an online practice game built from a group discussion. You give a short hint or short feedback on ONE item. Use simple words (CEFR A2-B1), never lecture, and speak to the student as "you".`;
 
 export function buildPracticeCoachPrompt(params: {
@@ -586,11 +610,19 @@ export function buildPracticeCoachPrompt(params: {
   context: string;
   correctAnswer: string;
   studentAnswer: string;
+  acceptedAlternatives?: string;
   correct: boolean;
   final: boolean;
   hintLevel: number;
 }): { system: string; user: string } {
   const { mode, correct, final, hintLevel } = params;
+  const alternatives = params.acceptedAlternatives
+    ? `\nIMPORTANT: the game has already accepted these words as CORRECT even though they differ from the worksheet's answer (${params.acceptedAlternatives}). Never call them wrong, a mistake or "not the answer". ${
+        mode === "feedback"
+          ? "Say they are a good alternative, and briefly explain how they differ from the worksheet's word (nuance, formality or collocation) if it is worth knowing. Only comment on mistakes in the other blanks."
+          : "Do not hint at changing them; only help with the other blanks."
+      }`
+    : "";
 
   let instructions: string;
   if (mode === "hint") {
@@ -617,7 +649,7 @@ ${params.context}
 <correct_answer>${params.correctAnswer}</correct_answer>
 <student_answer>${params.studentAnswer || "(nothing yet)"}</student_answer>
 
-${instructions}
+${instructions}${alternatives}
 
 Reply with a JSON object with exactly two string fields: "message" (English) and "chinese" (one short Traditional Chinese sentence making the same point).`;
 

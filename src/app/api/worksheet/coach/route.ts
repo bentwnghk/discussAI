@@ -72,6 +72,7 @@ export async function POST(req: NextRequest) {
       {
         mode: request.mode,
         ...item,
+        acceptedAlternatives: item.acceptedAlternatives,
         correct: request.correct ?? false,
         final: request.final ?? false,
         hintLevel: request.hintLevel ?? 1,

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { CheckCircle2, ChevronRight } from "lucide-react";
+import { CheckCircle2, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -83,6 +83,7 @@ export function FillCard({
     () => (initial?.outcome ? { ...initial.outcome, firstTry: false } : null)
   );
   const [shake, setShake] = useState(0);
+  const [judging, setJudging] = useState(false);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const feedback = useCoachMessage(coach.ask);
   const hint = useCoachMessage(coach.ask);
@@ -107,8 +108,8 @@ export function FillCard({
     if (next >= 0) inputs.current[next]?.focus();
   }
 
-  function check() {
-    if (done) return;
+  async function check() {
+    if (done || judging) return;
     const open = answers.map((_, i) => i).filter((i) => !locked[i]);
     if (open.some((i) => !values[i].trim())) {
       setNotice("Fill in every blank first. A guess is better than nothing!");
@@ -130,6 +131,23 @@ export function FillCard({
         nextLocked[i] = true;
       }
     }
+
+    // A translation has more than one right wording: the AI also accepts words that fit the sentence.
+    const doubtful = open.filter((i) => !nextLocked[i]);
+    if (kind === "translate" && doubtful.length > 0 && coach.judge) {
+      setJudging(true);
+      const accepted = await coach.judge(ref_, values);
+      setJudging(false);
+      if (accepted) {
+        for (const i of doubtful) {
+          if (accepted[i]) {
+            nextVerdicts[i] = "correct";
+            nextSolved[i] = turn;
+            nextLocked[i] = true;
+          }
+        }
+      }
+    }
     const allRight = nextLocked.every(Boolean);
     const final = allRight || turn >= MAX_ATTEMPTS;
 
@@ -144,6 +162,13 @@ export function FillCard({
       kind,
       ref: ref_,
       answer: values,
+      ...(kind === "translate"
+        ? {
+            alternatives: answers
+              .map((_, i) => i)
+              .filter((i) => nextLocked[i] && gradeBlank(values[i], answers[i]) !== "correct"),
+          }
+        : {}),
       correct: allRight,
       final,
     });
@@ -171,6 +196,13 @@ export function FillCard({
       kind,
       ref: ref_,
       answer: values,
+      ...(kind === "translate"
+        ? {
+            alternatives: answers
+              .map((_, i) => i)
+              .filter((i) => locked[i] && gradeBlank(values[i], answers[i]) !== "correct"),
+          }
+        : {}),
       hintLevel: level,
     });
   }
@@ -280,10 +312,11 @@ export function FillCard({
           <>
             <Button
               onClick={check}
+              disabled={judging}
               className="h-11 gap-1.5 bg-emerald-600 px-6 text-base font-bold text-white hover:bg-emerald-600/90"
             >
-              <CheckCircle2 className="size-5" />
-              {attempt === 0 ? "Check" : "Check again"}
+              {judging ? <Loader2 className="size-5 animate-spin" /> : <CheckCircle2 className="size-5" />}
+              {judging ? "Checking…" : attempt === 0 ? "Check" : "Check again"}
             </Button>
             <HintButton
               used={hints}
