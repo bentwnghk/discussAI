@@ -139,7 +139,10 @@ describe("points", () => {
   test("ranks follow XP", () => {
     expect(rankFor(0).title).toBe("Rookie Speaker");
     expect(rankFor(60).title).toBe("Chatty Challenger");
-    expect(rankFor(999)).toMatchObject({ title: "Oral Exam Hero", next: null });
+    expect(rankFor(280).title).toBe("Oral Exam Hero");
+    expect(rankFor(1200)).toMatchObject({ title: "Diamond Dialogue Master", next: null });
+    // The last stretch is long on purpose: a great full pass earns ~500-700 XP.
+    expect(rankFor(999)).toMatchObject({ title: "Golden Orator", next: 1200 });
   });
 });
 

@@ -203,6 +203,10 @@ const RANKS = [
   { xp: 60, title: "Chatty Challenger" },
   { xp: 150, title: "Discussion Pro" },
   { xp: 280, title: "Oral Exam Hero" },
+  { xp: 450, title: "Fluent Strategist" },
+  { xp: 650, title: "Silver Debater" },
+  { xp: 900, title: "Golden Orator" },
+  { xp: 1200, title: "Diamond Dialogue Master" },
 ];
 
 /** The rank `xp` earns and the XP range it spans (`next` is null at the top). */
