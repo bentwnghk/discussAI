@@ -367,17 +367,38 @@ export default function RespondPage() {
             creditsUsed: data.creditsConsumed,
           }),
         });
-        if (saveRes.ok) {
-          const saved = await saveRes.json();
-          if (saved.id) setSavedSessionId(saved.id);
-          if (saved.accessCode) setAccessCode(saved.accessCode);
-          if (saved.audioExpiresAt) {
-            setExpiryDays((new Date(saved.audioExpiresAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
-          }
-          if (saved.createdAt) {
-            setGeneratedTimestamp(new Date(saved.createdAt).toLocaleString("en-HK", { timeZone: "Asia/Hong_Kong" }).replace(/[/:, ]/g, "-"));
-          }
+        if (!saveRes.ok) {
+          throw new Error("Failed to save session.");
         }
+        const saved = await saveRes.json();
+        if (!saved?.id) {
+          throw new Error("Failed to save session.");
+        }
+        setSavedSessionId(saved.id);
+        if (saved.accessCode) setAccessCode(saved.accessCode);
+        if (saved.audioExpiresAt) {
+          setExpiryDays((new Date(saved.audioExpiresAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+        }
+        if (saved.createdAt) {
+          setGeneratedTimestamp(new Date(saved.createdAt).toLocaleString("en-HK", { timeZone: "Asia/Hong_Kong" }).replace(/[/:, ]/g, "-"));
+        }
+
+        setProgress(100);
+        setProgressLabel("Done!");
+        setWizardData(null);
+        if (data.usedOwnApiKey) {
+          toast.success(
+            `Response generated! Total cost: HK$${data.ttsCostHKD.toFixed(2)}`
+          );
+        } else {
+          toast.success(
+            `Response generated! Credits consumed: ${data.creditsConsumed}`
+          );
+        }
+
+        // Continue on the saved session's own history page.
+        router.push(`/history/${saved.id}`);
+        return;
       } catch {
         if (generationId) {
           await fetch("/api/credits/refund", {
@@ -389,19 +410,6 @@ export default function RespondPage() {
         refreshBalance();
         toast.warning("Failed to save session. Your credits have been refunded.");
         return;
-      }
-
-      setProgress(100);
-      setProgressLabel("Done!");
-      setWizardData(null);
-      if (data.usedOwnApiKey) {
-        toast.success(
-          `Response generated! Total cost: HK$${data.ttsCostHKD.toFixed(2)}`
-        );
-      } else {
-        toast.success(
-          `Response generated! Credits consumed: ${data.creditsConsumed}`
-        );
       }
     } catch (error: unknown) {
       stopElapsedTimer();
@@ -427,7 +435,7 @@ export default function RespondPage() {
       stopElapsedTimer();
       setIsGenerating(false);
     }
-  }, [refreshBalance, startElapsedTimer, stopElapsedTimer]);
+  }, [refreshBalance, startElapsedTimer, stopElapsedTimer, router]);
 
   const startWizard = useCallback(async (text: string, question: string | null) => {
     setProgressLabel("Reading your question...");
