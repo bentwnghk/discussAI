@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { streakBonus } from "@/lib/worksheet/practice";
 
 export interface Progress {
@@ -27,17 +27,19 @@ export function useProgress(savedXp = 0, savedStreak = 0): RunControls {
     streak: savedStreak,
     bestStreak: savedStreak,
   });
+  // The state updater runs whenever React renders, but callers need the bonus
+  // at once (it goes into the run snapshot), so the tally is kept here too.
+  const tally = useRef(progress);
   const award = useCallback((points: number, firstTry: boolean) => {
-    let bonus = 0;
-    setProgress((prev) => {
-      const streak = firstTry ? prev.streak + 1 : 0;
-      bonus = streakBonus(streak);
-      return {
-        xp: prev.xp + points + bonus,
-        streak,
-        bestStreak: Math.max(prev.bestStreak, streak),
-      };
-    });
+    const streak = firstTry ? tally.current.streak + 1 : 0;
+    const bonus = streakBonus(streak);
+    const next: Progress = {
+      xp: tally.current.xp + points + bonus,
+      streak,
+      bestStreak: Math.max(tally.current.bestStreak, streak),
+    };
+    tally.current = next;
+    setProgress(next);
     return bonus;
   }, []);
   return { progress, award };
