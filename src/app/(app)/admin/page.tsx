@@ -529,6 +529,18 @@ export default function AdminDashboardPage() {
                 {discussions.length}
               </Badge>
             </TabsTrigger>
+            <TabsTrigger
+              value="practice"
+              className="gap-1.5 max-sm:gap-1 max-sm:px-1"
+              onMouseEnter={loadPracticeReport}
+              onFocus={loadPracticeReport}
+            >
+              <Gamepad2 className="h-4 w-4" />
+              Practice
+              <Badge variant="secondary" className="ml-1 hidden text-xs sm:inline-flex">
+                {practiceScoreCount}
+              </Badge>
+            </TabsTrigger>
             <TabsTrigger value="purchases" className="gap-1.5 max-sm:gap-1 max-sm:px-1">
               <ShoppingCart className="h-4 w-4" />
               Purchases
@@ -541,18 +553,6 @@ export default function AdminDashboardPage() {
               Sign-ins
               <Badge variant="secondary" className="ml-1 hidden text-xs sm:inline-flex">
                 {signIns.length}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger
-              value="practice"
-              className="gap-1.5 max-sm:gap-1 max-sm:px-1"
-              onMouseEnter={loadPracticeReport}
-              onFocus={loadPracticeReport}
-            >
-              <Gamepad2 className="h-4 w-4" />
-              Practice
-              <Badge variant="secondary" className="ml-1 hidden text-xs sm:inline-flex">
-                {practiceScoreCount}
               </Badge>
             </TabsTrigger>
           </TabsList>
@@ -712,6 +712,19 @@ export default function AdminDashboardPage() {
                 }}
               />
             </>
+          )}
+        </TabsContent>
+
+        <TabsContent value="practice" keepMounted className="mt-4">
+          {practiceVisited && (
+            <PracticeReportTab
+              report={practice}
+              loading={practiceLoading}
+              error={practiceError}
+              updatedAt={practiceUpdatedAt}
+              onRetry={refreshPractice}
+              onOpenSession={openDetail}
+            />
           )}
         </TabsContent>
 
@@ -912,19 +925,6 @@ export default function AdminDashboardPage() {
                 }}
               />
             </>
-          )}
-        </TabsContent>
-
-        <TabsContent value="practice" keepMounted className="mt-4">
-          {practiceVisited && (
-            <PracticeReportTab
-              report={practice}
-              loading={practiceLoading}
-              error={practiceError}
-              updatedAt={practiceUpdatedAt}
-              onRetry={refreshPractice}
-              onOpenSession={openDetail}
-            />
           )}
         </TabsContent>
       </Tabs>
