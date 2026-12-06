@@ -65,12 +65,15 @@ export async function listSessionSummaries(
   }));
 }
 
-/** Only the creation times: the worksheets themselves stay on the server. */
-function summarizeWorksheets(worksheets: Worksheets | null): WorksheetSummaries {
+/** Only the creation times and best scores: the worksheets themselves stay on the server. */
+export function summarizeWorksheets(worksheets: Worksheets | null): WorksheetSummaries {
   const summaries: WorksheetSummaries = {};
   for (const [level, worksheet] of Object.entries(worksheets ?? {})) {
     if (worksheet) {
-      summaries[level as keyof WorksheetSummaries] = { createdAt: worksheet.createdAt };
+      summaries[level as keyof WorksheetSummaries] = {
+        createdAt: worksheet.createdAt,
+        scores: worksheet.scores,
+      };
     }
   }
   return summaries;

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type {
   ContentLevel,
   DialogueItem,
@@ -150,6 +149,11 @@ function seededRandom(seed: number): () => number {
   };
 }
 
+/** The items in an order fixed by `seedKey`. */
+export function seededShuffle<T>(items: T[], seedKey: string): T[] {
+  return shuffled(items, seededRandom(hashString(seedKey)));
+}
+
 function shuffled<T>(items: T[], random: () => number): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -166,11 +170,16 @@ function lowerFirstWord(word: string): string {
   return word.charAt(0).toLowerCase() + word.slice(1);
 }
 
+/** The words of a sentence in their correct order, as the scramble shows them. */
+export function correctWords(sentence: string): string[] {
+  const words = sentence.trim().split(/\s+/).filter(Boolean);
+  return words.map((w, i) => (i === 0 ? lowerFirstWord(w) : w));
+}
+
 /** The words of a sentence in a different order from the correct one. */
 export function scrambleSentence(sentence: string, seedKey: string): string[] {
-  const words = sentence.trim().split(/\s+/).filter(Boolean);
-  if (words.length < 2) return words;
-  const correct = words.map((w, i) => (i === 0 ? lowerFirstWord(w) : w));
+  const correct = correctWords(sentence);
+  if (correct.length < 2) return correct;
   for (let attempt = 0; attempt < 20; attempt++) {
     const order = shuffled(correct, seededRandom(hashString(`${seedKey}:${attempt}`)));
     if (order.some((w, i) => w !== correct[i])) return order;
@@ -222,7 +231,7 @@ export function buildWorksheet(
 ): Worksheet {
   // The shuffles are stored with the worksheet, so a fresh random seed per
   // worksheet is safe; a fixed one would repeat the same answer pattern.
-  const seed = randomUUID();
+  const seed = crypto.randomUUID();
   const blanks = items.map((item, i) => pickBlankIndexes(item.text, draft.blanks[i] ?? []));
 
   const prompts: WorksheetPrompt[] = [];
@@ -262,6 +271,19 @@ export function buildWorksheet(
     prompts,
     matching: { pairs, order: shuffledOrder(pairs.length, `${seed}:matching`) },
   };
+}
+
+const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff]/;
+const TRAILING_PARENS_RE = /\s*[（(][^()（）]*[)）]\s*$/;
+
+/**
+ * Strategies are printed in English only: drop a trailing Chinese name in
+ * brackets from worksheets stored before this was the rule. A parenthetical
+ * without Chinese (or a strategy with nothing English left) is kept as is.
+ */
+export function englishStrategy(strategy: string): string {
+  const english = strategy.replace(TRAILING_PARENS_RE, "").trim();
+  return english && CJK_RE.test(strategy.slice(english.length)) ? english : strategy;
 }
 
 /** Splits a text into plain stretches and the blanked-out words, in order. */

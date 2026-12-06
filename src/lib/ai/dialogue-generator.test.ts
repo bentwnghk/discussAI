@@ -4,6 +4,7 @@ import {
   generateAdjustedContent,
   generateDialogue,
   generateIndividualResponse,
+  generatePracticeCoaching,
   generateWizardPrompts,
   generateWorksheet,
 } from "@/lib/ai/dialogue-generator";
@@ -169,7 +170,8 @@ describe("schemas sent to the provider", () => {
         context: "Context",
         prompts: [{ prompt: "Why?", hints: ["cost"] }],
       },
-      WORKSHEET
+      WORKSHEET,
+      { message: "Nice.", chinese: "好。" }
     );
 
     await generateDialogue("text", "Deeper");
@@ -190,9 +192,20 @@ describe("schemas sent to the provider", () => {
       items: TURNS,
       notes: NOTES,
     });
+    await generatePracticeCoaching({
+      mode: "hint",
+      exercise: "Fill in the blanks",
+      task: "task",
+      context: "context",
+      correctAnswer: "ban",
+      studentAnswer: "",
+      correct: false,
+      final: false,
+      hintLevel: 1,
+    });
 
     // The first request is the one this bug was reported on.
-    expect(requests).toHaveLength(7);
+    expect(requests).toHaveLength(8);
     expect(requests[0].model).toBe("gpt-5.1");
 
     const optional = requests.flatMap((_request, index) =>

@@ -183,3 +183,13 @@ export const worksheetDraftSchema = z.object({
     .min(2)
     .max(8),
 });
+
+export const practiceCoachSchema = z.object({
+  message: z
+    .string()
+    .min(1)
+    .describe("The hint or the feedback, in simple English, two or three short sentences"),
+  chinese: z
+    .string()
+    .describe("The same point in one short Traditional Chinese (Hong Kong) sentence"),
+});

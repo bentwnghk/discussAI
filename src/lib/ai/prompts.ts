@@ -576,3 +576,50 @@ Write only these three fields.`;
     user,
   };
 }
+
+export const SYSTEM_PROMPT_PRACTICE_COACH = `You are a warm, encouraging English tutor for Hong Kong secondary students preparing for the HKDSE oral exam. A student is playing an online practice game built from a group discussion. You give a short hint or short feedback on ONE item. Use simple words (CEFR A2-B1), never lecture, and speak to the student as "you".`;
+
+export function buildPracticeCoachPrompt(params: {
+  mode: "hint" | "feedback";
+  exercise: string;
+  task: string;
+  context: string;
+  correctAnswer: string;
+  studentAnswer: string;
+  correct: boolean;
+  final: boolean;
+  hintLevel: number;
+}): { system: string; user: string } {
+  const { mode, correct, final, hintLevel } = params;
+
+  let instructions: string;
+  if (mode === "hint") {
+    const strength =
+      hintLevel <= 1
+        ? "a gentle nudge about the meaning, the grammar or the kind of word needed"
+        : hintLevel === 2
+          ? "a stronger clue, such as the word type, a synonym, or what the sentence needs at that point"
+          : "a very strong clue that leaves only a small step to the answer";
+    instructions = `Give a HINT of strength ${hintLevel} out of 3: ${strength}. NEVER write the correct answer, any blanked word, or the full correct sentence, and do not spell it out letter by letter. Do not repeat the first letter or length: the game shows those itself.`;
+  } else if (correct) {
+    instructions = `The student's answer is CORRECT. In two short sentences, praise them and explain WHY it is right: the grammar, meaning, collocation or communication strategy that makes it work. Teach something worth remembering.`;
+  } else if (final) {
+    instructions = `The student's answer is WRONG and this was their last try. Say the correct answer, explain WHY it is correct, explain what was wrong with their answer (name the specific mistake, e.g. word order, wrong word type, wrong meaning, confusing two strategies) and HOW to correct it or avoid it next time. Be kind. Three short sentences at most.`;
+  } else {
+    instructions = `The student's answer is WRONG and they have another try. Explain what is wrong with their answer (name the specific mistake) and how to fix it, with a clue that points them the right way. Do NOT reveal the correct answer or the blanked words yet. Three short sentences at most.`;
+  }
+
+  const user = `<exercise>${params.exercise}</exercise>
+<task>${params.task}</task>
+<background>
+${params.context}
+</background>
+<correct_answer>${params.correctAnswer}</correct_answer>
+<student_answer>${params.studentAnswer || "(nothing yet)"}</student_answer>
+
+${instructions}
+
+Reply with a JSON object with exactly two string fields: "message" (English) and "chinese" (one short Traditional Chinese sentence making the same point).`;
+
+  return { system: SYSTEM_PROMPT_PRACTICE_COACH, user };
+}

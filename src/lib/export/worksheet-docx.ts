@@ -22,7 +22,7 @@ import {
   WidthType,
 } from "docx";
 import QRCode from "qrcode";
-import { splitAtBlanks } from "@/lib/worksheet/build";
+import { englishStrategy, splitAtBlanks } from "@/lib/worksheet/build";
 import type {
   ContentLevel,
   DialogueItem,
@@ -51,19 +51,6 @@ const ACCENT_BG: Record<WorksheetExercise, string> = {
   scramble: "F5F3FF",
   matching: "FDF2F8",
 };
-
-const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff]/;
-const TRAILING_PARENS_RE = /\s*[（(][^()（）]*[)）]\s*$/;
-
-/**
- * Strategies are printed in English only: drop a trailing Chinese name in
- * brackets from worksheets stored before this was the rule. A parenthetical
- * without Chinese (or a strategy with nothing English left) is kept as is.
- */
-function englishStrategy(strategy: string): string {
-  const english = strategy.replace(TRAILING_PARENS_RE, "").trim();
-  return english && CJK_RE.test(strategy.slice(english.length)) ? english : strategy;
-}
 
 const SPEAKER_BG: Record<string, string> = {
   "Candidate A": "DBEAFE",

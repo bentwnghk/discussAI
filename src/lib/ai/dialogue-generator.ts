@@ -1,7 +1,7 @@
 import { NoObjectGeneratedError, generateObject } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
-import { adjustedContentSchema, dialogueSchema, worksheetDraftSchema, individualResponseSchema, questionExtractionSchema, wizardPromptsSchema } from "./schemas";
-import { buildWorksheetPrompt, buildAdjustPrompt, buildDialoguePrompt, buildIndividualResponsePrompt, QUESTION_EXTRACTION_SYSTEM, buildQuestionExtractionPrompt, WIZARD_PROMPTS_SYSTEM, buildWizardPromptsPrompt } from "./prompts";
+import { adjustedContentSchema, dialogueSchema, worksheetDraftSchema, practiceCoachSchema, individualResponseSchema, questionExtractionSchema, wizardPromptsSchema } from "./schemas";
+import { buildPracticeCoachPrompt, buildWorksheetPrompt, buildAdjustPrompt, buildDialoguePrompt, buildIndividualResponsePrompt, QUESTION_EXTRACTION_SYSTEM, buildQuestionExtractionPrompt, WIZARD_PROMPTS_SYSTEM, buildWizardPromptsPrompt } from "./prompts";
 import { normalizeLearningNotes } from "./notes-formatter";
 import { getFallbackModel } from "./models";
 import { buildWorksheet } from "@/lib/worksheet/build";
@@ -346,6 +346,32 @@ export async function generateWorksheet(
     },
     params.level
   );
+}
+
+export async function generatePracticeCoaching(
+  params: Parameters<typeof buildPracticeCoachPrompt>[0],
+  apiKey?: string
+): Promise<{ message: string; chinese: string }> {
+  const openai = getOpenAIClient(apiKey);
+  const modelId =
+    process.env.OPENAI_MODEL_PRACTICE || process.env.OPENAI_MODEL_WORKSHEET || getFallbackModel();
+  const isReasoning = isReasoningModel(modelId);
+  const { system, user } = buildPracticeCoachPrompt(params);
+
+  const { object } = await withLengthRetry(isReasoning ? 4000 : 600, (maxOutputTokens) =>
+    generateObject({
+      model: openai.chat(modelId),
+      schema: practiceCoachSchema,
+      system,
+      prompt: user,
+      ...(isReasoning ? {} : { temperature: 0.5 }),
+      maxOutputTokens,
+      maxRetries: 1,
+      providerOptions: getReasoningProviderOptions(),
+      experimental_repairText: repairModelText,
+    })
+  );
+  return { message: object.message.trim(), chinese: object.chinese.trim() };
 }
 
 export async function extractQuestions(

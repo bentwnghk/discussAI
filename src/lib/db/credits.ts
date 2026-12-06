@@ -20,6 +20,11 @@ export function getTtsPlaybackCost() {
     : 0.2;
 }
 
+export function getPracticeCoachCost() {
+  const value = Number(process.env.PRACTICE_COACH_COST ?? "0.1");
+  return Number.isFinite(value) && value >= 0 ? round1(value) : 0.1;
+}
+
 export function getGenerationCost() {
   return GENERATION_COST;
 }
@@ -198,7 +203,7 @@ export async function deductCredits(
   userId: string,
   amount: number,
   description: string,
-  type: "generation" | "tts_playback" = "generation"
+  type: "generation" | "tts_playback" | "practice_coach" = "generation"
 ): Promise<{ success: boolean; balance: number; transactionId?: string; error?: string }> {
   return db.transaction(async (tx) => {
     const row = await lockCreditsRow(tx, userId);
@@ -417,7 +422,7 @@ export async function getUserUsageHistory(userId: string) {
     .where(
       and(
         eq(creditTransactions.userId, userId),
-        inArray(creditTransactions.type, ["generation", "tts_playback", "refund"])
+        inArray(creditTransactions.type, ["generation", "tts_playback", "practice_coach", "refund"])
       )
     )
     .orderBy(sql`${creditTransactions.createdAt} DESC`);

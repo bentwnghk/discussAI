@@ -44,6 +44,7 @@ services:
       OPENAI_MODEL_OCR: ${OPENAI_MODEL_OCR:-gpt-5-nano}
       # Model for worksheet generation; empty falls back to FALLBACK_MODEL
       OPENAI_MODEL_WORKSHEET: ${OPENAI_MODEL_WORKSHEET:-}
+      OPENAI_MODEL_PRACTICE: ${OPENAI_MODEL_PRACTICE:-}
       # Last-resort model when a purpose-specific model env var is unset
       FALLBACK_MODEL: ${FALLBACK_MODEL:-gpt-4.1-mini}
       OPENAI_REASONING_EFFORT: ${OPENAI_REASONING_EFFORT:-none}
@@ -85,6 +86,7 @@ services:
       # Credits per worksheet; empty defaults to 5 for discussions / 2 for individual responses
       WORKSHEET_COST: ${WORKSHEET_COST:-}
       WORKSHEET_RESPONSE_COST: ${WORKSHEET_RESPONSE_COST:-}
+      PRACTICE_COACH_COST: ${PRACTICE_COACH_COST:-}
       AUDIO_TTL_DAYS: ${AUDIO_TTL_DAYS:-365}
       CRON_SECRET: ${CRON_SECRET}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}

@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
-import { ClipboardList, Download, Loader2, RefreshCw } from "lucide-react";
+import { ClipboardList, Download, Gamepad2, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Stars } from "@/components/practice/practice-ui";
 import { useCredits } from "@/hooks/use-credits";
+import { cn, formatCredits } from "@/lib/utils";
+import { EXERCISE_LABELS } from "@/lib/worksheet/practice";
 import type {
   ContentLevel,
   SessionType,
@@ -62,7 +66,9 @@ export function WorksheetCard({
   const { refreshBalance } = useCredits();
   const [selected, setSelected] = useState<WorksheetExercise[]>(["blanks", "scramble", "matching"]);
   const [cost, setCost] = useState<number | null>(null);
+  const [practiceCost, setPracticeCost] = useState<number | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [mode, setMode] = useState<"word" | "online">("online");
   const [downloading, setDownloading] = useState<"student" | "teacher" | null>(null);
 
   useEffect(() => {
@@ -78,7 +84,24 @@ export function WorksheetCard({
     };
   }, [sessionType]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/worksheet/coach")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { cost?: number } | null) => {
+        if (!cancelled && data && typeof data.cost === "number") setPracticeCost(data.cost);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const existing = worksheets[level];
+  const practiceCostText =
+    practiceCost === null || practiceCost === 0
+      ? null
+      : `${formatCredits(practiceCost)} credits each`;
   const costText =
     cost === null ? null : cost === 0 ? "Free with your own API key" : `${cost} credits`;
 
@@ -155,73 +178,153 @@ export function WorksheetCard({
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Practise with the {LEVEL_NAMES[level]} version: choose the exercises, then download a
-          printable Word worksheet. Each version has its own worksheet.
+          Practise with the {LEVEL_NAMES[level]} version. Each version has its own worksheet.
         </p>
 
-        <fieldset className="space-y-2" disabled={generating}>
-          <legend className="sr-only">Exercises</legend>
-          {EXERCISES.map((exercise) => (
-            <label
-              key={exercise.id}
-              className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
-            >
-              <input
-                type="checkbox"
-                className="mt-1 size-4 accent-primary"
-                checked={selected.includes(exercise.id)}
-                onChange={() => toggle(exercise.id)}
-              />
-              <span>
-                <span className="block text-sm font-semibold">{exercise.title}</span>
-                <span className="block text-xs text-muted-foreground">{exercise.hint}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-
         {existing ? (
-          <div className="space-y-2">
-            <div className="flex flex-wrap gap-2">
-              <Button
-                onClick={() => download("student")}
-                disabled={selected.length === 0 || !!downloading || generating}
-              >
-                {downloading === "student" ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Download className="mr-2 h-4 w-4" />
-                )}
-                Student worksheet 學生版
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => download("teacher")}
-                disabled={selected.length === 0 || !!downloading || generating}
-              >
-                {downloading === "teacher" ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Download className="mr-2 h-4 w-4" />
-                )}
-                Teacher copy with answers 教師版
-              </Button>
-              <Button variant="ghost" onClick={generate} disabled={generating || !!downloading}>
-                {generating ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <RefreshCw className="mr-2 h-4 w-4" />
-                )}
-                Make a new one{costText ? ` (${costText})` : ""}
-              </Button>
+          <div className="space-y-4">
+            <div role="radiogroup" aria-label="How to practise" className="grid gap-3 sm:grid-cols-2">
+              {(
+                [
+                  {
+                    id: "online",
+                    icon: Gamepad2,
+                    title: "Play online 線上練習",
+                    text: "Interactive games with audio, hints and instant feedback",
+                  },
+                  {
+                    id: "word",
+                    icon: Download,
+                    title: "Print it 下載 Word",
+                    text: "A printable Word worksheet, with a teacher copy",
+                  },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === option.id}
+                  onClick={() => setMode(option.id)}
+                  className={cn(
+                    "flex items-start gap-3 rounded-xl border-2 p-3 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    mode === option.id ? "border-primary bg-primary/5" : "hover:bg-muted"
+                  )}
+                >
+                  <option.icon className="mt-0.5 size-5 shrink-0" />
+                  <span>
+                    <span className="block text-sm font-semibold">{option.title}</span>
+                    <span className="block text-xs text-muted-foreground">{option.text}</span>
+                  </span>
+                </button>
+              ))}
             </div>
-            {selected.length === 0 && (
-              <p className="text-xs text-destructive">Choose at least one exercise.</p>
+
+            {mode === "online" ? (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link href={`/history/${sessionId}/practice?level=${level}`}>
+                    <Button className="h-10 gap-2 px-4">
+                      <Gamepad2 className="size-4" />
+                      Start practising 開始練習
+                    </Button>
+                  </Link>
+                  <Button variant="ghost" onClick={generate} disabled={generating}>
+                    {generating ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="mr-2 h-4 w-4" />
+                    )}
+                    Make a new one{costText ? ` (${costText})` : ""}
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Opens a new page with the audio and the three games, without the transcript or study
+                  notes. Your best scores are saved.
+                  {practiceCostText ? ` The tutor's hints and feedback cost ${practiceCostText}.` : ""}
+                </p>
+                {existing.scores && Object.keys(existing.scores).length > 0 && (
+                  <ul className="flex flex-wrap gap-2 text-xs">
+                    {EXERCISES.map((exercise) => {
+                      const score = existing.scores?.[exercise.id];
+                      return score ? (
+                        <li
+                          key={exercise.id}
+                          className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 font-medium"
+                        >
+                          {EXERCISE_LABELS[exercise.id]}
+                          <Stars count={score.stars} size="size-3.5" />
+                          {score.percent}%
+                        </li>
+                      ) : null;
+                    })}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <fieldset className="space-y-2" disabled={generating}>
+                  <legend className="sr-only">Exercises</legend>
+                  {EXERCISES.map((exercise) => (
+                    <label
+                      key={exercise.id}
+                      className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-1 size-4 accent-primary"
+                        checked={selected.includes(exercise.id)}
+                        onChange={() => toggle(exercise.id)}
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold">{exercise.title}</span>
+                        <span className="block text-xs text-muted-foreground">{exercise.hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    onClick={() => download("student")}
+                    disabled={selected.length === 0 || !!downloading || generating}
+                  >
+                    {downloading === "student" ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="mr-2 h-4 w-4" />
+                    )}
+                    Student worksheet 學生版
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => download("teacher")}
+                    disabled={selected.length === 0 || !!downloading || generating}
+                  >
+                    {downloading === "teacher" ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="mr-2 h-4 w-4" />
+                    )}
+                    Teacher copy with answers 教師版
+                  </Button>
+                  <Button variant="ghost" onClick={generate} disabled={generating || !!downloading}>
+                    {generating ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="mr-2 h-4 w-4" />
+                    )}
+                    Make a new one{costText ? ` (${costText})` : ""}
+                  </Button>
+                </div>
+                {selected.length === 0 && (
+                  <p className="text-xs text-destructive">Choose at least one exercise.</p>
+                )}
+                <p className="text-xs text-muted-foreground" suppressHydrationWarning>
+                  Created {new Date(existing.createdAt).toLocaleString("en-HK", { timeZone: "Asia/Hong_Kong" })}.
+                  Downloading again is free.
+                </p>
+              </div>
             )}
-            <p className="text-xs text-muted-foreground" suppressHydrationWarning>
-              Created {new Date(existing.createdAt).toLocaleString("en-HK", { timeZone: "Asia/Hong_Kong" })}.
-              Downloading again is free.
-            </p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -235,7 +338,8 @@ export function WorksheetCard({
             </Button>
             {costText && !generating && (
               <p className="text-xs text-muted-foreground">
-                {costText} once for all three exercises; downloads are free afterwards.
+                {costText} once for all three exercises. Then print it as a Word file for free, or play
+                it online.
               </p>
             )}
           </div>

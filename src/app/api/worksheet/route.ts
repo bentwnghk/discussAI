@@ -7,8 +7,9 @@ import { discussionSessions } from "@/lib/db/schema";
 import { getUserApiKey } from "@/lib/db/user-api-key";
 import { deductCredits, getWorksheetCost, refundGeneration } from "@/lib/db/credits";
 import { generateWorksheet } from "@/lib/ai/dialogue-generator";
+import { summarizeWorksheets } from "@/lib/db/discussion-sessions";
 import { resolveVersion } from "@/lib/worksheet/version";
-import type { SessionType, WorksheetSummaries } from "@/types";
+import type { SessionType, Worksheets } from "@/types";
 
 export const maxDuration = 180;
 
@@ -98,12 +99,7 @@ export async function POST(req: NextRequest) {
         adjustmentsCreditsUsed: discussionSessions.adjustmentsCreditsUsed,
       });
 
-    const summaries: WorksheetSummaries = {};
-    for (const [key, value] of Object.entries(
-      (updated?.worksheets as Record<string, { createdAt: string }> | null) ?? {}
-    )) {
-      summaries[key as keyof WorksheetSummaries] = { createdAt: value.createdAt };
-    }
+    const summaries = summarizeWorksheets(updated?.worksheets as Worksheets | null);
 
     return NextResponse.json({
       worksheets: summaries,
