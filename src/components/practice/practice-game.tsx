@@ -68,7 +68,7 @@ export function PracticeGame({ data }: { data: PracticeData }) {
         else delete next[exercise];
         return next;
       });
-      saver.queue(stamped);
+      saver.queue(exercise, stamped);
     },
     [saver]
   );
