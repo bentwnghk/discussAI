@@ -564,7 +564,7 @@ EXERCISE 2 - "prompts" (word scramble / translation), based on the "ideas" secti
 
 EXERCISE 3 - "matching" (communication strategies and examples).
 - 5 to 8 pairs, one per communication strategy from the study notes (all different strategies).
-- "strategy": the strategy's name as it appears in the notes, English followed by the Chinese name in brackets.
+- "strategy": the strategy's name in ENGLISH ONLY, as it appears in the study notes. Never include the Chinese name in brackets or any Chinese characters.
 - "example": ONE sentence or phrase that a candidate actually says in the script, copied WORD FOR WORD from it (never from the notes, never paraphrased). Choose examples that clearly show their strategy and cannot be confused with another one.
 - "speaker": the speaker label of the turn the example comes from.
 - Do not mention the strategy name inside the example text.

@@ -52,6 +52,19 @@ const ACCENT_BG: Record<WorksheetExercise, string> = {
   matching: "FDF2F8",
 };
 
+const CJK_RE = /[\u3400-\u9fff\uf900-\ufaff]/;
+const TRAILING_PARENS_RE = /\s*[（(][^()（）]*[)）]\s*$/;
+
+/**
+ * Strategies are printed in English only: drop a trailing Chinese name in
+ * brackets from worksheets stored before this was the rule. A parenthetical
+ * without Chinese (or a strategy with nothing English left) is kept as is.
+ */
+function englishStrategy(strategy: string): string {
+  const english = strategy.replace(TRAILING_PARENS_RE, "").trim();
+  return english && CJK_RE.test(strategy.slice(english.length)) ? english : strategy;
+}
+
 const SPEAKER_BG: Record<string, string> = {
   "Candidate A": "DBEAFE",
   "Candidate B": "FEF9C3",
@@ -61,9 +74,9 @@ const SPEAKER_BG: Record<string, string> = {
 };
 
 const LEVEL_LABEL: Record<ContentLevel, string> = {
-  original: "Original 原版",
-  simpler: "Simpler 簡單",
-  advanced: "Advanced 進階",
+  original: "Original",
+  simpler: "Simpler",
+  advanced: "Advanced",
 };
 
 const EXERCISE_ORDER: WorksheetExercise[] = ["blanks", "scramble", "matching"];
@@ -129,7 +142,7 @@ function exerciseHeading(
   });
 }
 
-function instructionBox(kind: WorksheetExercise, lines: { en: string; zh: string }[]) {
+function instructionBox(kind: WorksheetExercise, lines: string[]) {
   const accent = ACCENT[kind];
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
@@ -150,13 +163,12 @@ function instructionBox(kind: WorksheetExercise, lines: { en: string; zh: string
               left: { style: BorderStyle.SINGLE, size: 24, color: accent },
             },
             children: [
-              para([run("Instructions 指示", { bold: true, size: 20, color: accent })], {
+              para([run("Instructions", { bold: true, size: 20, color: accent })], {
                 spacing: { after: 60 },
               }),
-              ...lines.flatMap((line) => [
-                para([run(line.en, { size: 21 })], { spacing: { after: 20 } }),
-                para([run(line.zh, { size: 20, color: MUTED })], { spacing: { after: 70 } }),
-              ]),
+              ...lines.map((line) =>
+                para([run(line, { size: 21 })], { spacing: { after: 70 } })
+              ),
             ],
           }),
         ],
@@ -199,7 +211,7 @@ function qrQuickLink(
             borders: NO_BORDERS,
             verticalAlign: VerticalAlign.CENTER,
             children: [
-              para([run("Listen to the audio 收聽錄音", { bold: true, size: 22 })], {
+              para([run("Listen to the audio", { bold: true, size: 22 })], {
                 spacing: { after: 40 },
               }),
               para(
@@ -309,14 +321,8 @@ function buildBlanksExercise(
       answers
     ),
     instructionBox("blanks", [
-      {
-        en: "Listen to the audio and follow the transcript. Fill in each blank with ONE word that you hear.",
-        zh: "一邊聆聽錄音，一邊閱讀逐字稿，在每個空格填上你聽到的「一個」英文單字。",
-      },
-      {
-        en: "Some blanks are next to each other: write one word in each blank. The blanks get harder towards the end, so listen carefully!",
-        zh: "相連的空格每格只填一個字。愈後面的部分愈難，請留心聆聽！",
-      },
+      "Listen to the audio and follow the transcript. Fill in each blank with ONE word that you hear.",
+      "Some blanks are next to each other: write one word in each blank. The blanks get harder towards the end, so listen carefully!",
     ]),
     spacer(160),
     new Table({
@@ -447,10 +453,7 @@ function buildScrambleExercise(
       answers
     ),
     instructionBox("scramble", [
-      {
-        en: "Read each prompt and the ideas about it. For a scrambled sentence, read the Chinese meaning and write the words in the correct order (begin with a capital letter and end with a full stop). For a Chinese sentence, fill in the blanks to complete the English sentence.",
-        zh: "細閱每條問題及相關想法。重組句子：根據中文意思，把詞語排成正確的句子（首字母大寫，句末加標點）。翻譯：根據中文句子，填寫空格完成英文句子。",
-      },
+      "Read each prompt and the ideas about it. For a scrambled sentence, read the Chinese meaning and write the words in the correct order (begin with a capital letter and end with a full stop). For a Chinese sentence, fill in the blanks to complete the English sentence.",
     ]),
     spacer(100),
   ];
@@ -525,9 +528,9 @@ function buildMatchingExercise(
       tableHeader: true,
       cantSplit: true,
       children: [
-        headerCell("Communication Strategy 溝通策略", colA),
+        headerCell("Communication Strategy", colA),
         new TableCell({ width: { size: gap, type: WidthType.DXA }, borders: NO_BORDERS, children: [new Paragraph({ children: [] })] }),
-        headerCell("Example from the discussion 討論中的例子", colB),
+        headerCell("Example from the discussion", colB),
       ],
     }),
   ];
@@ -545,7 +548,7 @@ function buildMatchingExercise(
             children: [
               new Paragraph({
                 spacing: { after: 100 },
-                children: [run(`${row + 1}.  `, { bold: true, color: ACCENT.matching }), run(pair.strategy, { bold: true, size: 21 })],
+                children: [run(`${row + 1}.  `, { bold: true, color: ACCENT.matching }), run(englishStrategy(pair.strategy), { bold: true, size: 21 })],
               }),
               new Paragraph({
                 spacing: { before: 60, after: 0 },
@@ -589,10 +592,7 @@ function buildMatchingExercise(
   return [
     exerciseHeading("matching", number, "Matching", "配對題", pairs.length, answers),
     instructionBox("matching", [
-      {
-        en: `Each example on the right was said in the discussion. Match each communication strategy (1–${pairs.length}) with the example (A–${String.fromCharCode(64 + pairs.length)}) that shows it. Write the letter on the line. Each example is used once.`,
-        zh: `右欄的例子全部來自討論。把每個溝通策略（1–${pairs.length}）配對正確的例子（A–${String.fromCharCode(64 + pairs.length)}），並在橫線上寫上英文字母。每個例子只用一次。`,
-      },
+      `Each example on the right was said in the discussion. Match each communication strategy (1–${pairs.length}) with the example (A–${String.fromCharCode(64 + pairs.length)}) that shows it. Write the letter on the line. Each example is used once.`,
     ]),
     spacer(160),
     new Table({
@@ -615,13 +615,13 @@ function nameLine(): Paragraph {
       { type: TabStopType.LEFT, position: CONTENT_WIDTH, leader: LeaderType.UNDERSCORE },
     ],
     children: [
-      run("Name 姓名: ", { size: 21 }),
+      run("Name: ", { size: 21 }),
       run("\t", {}),
-      run("  Class 班別: ", { size: 21 }),
+      run("  Class: ", { size: 21 }),
       run("\t", {}),
-      run("  No. 學號: ", { size: 21 }),
+      run("  No.: ", { size: 21 }),
       run("\t", {}),
-      run("  Date 日期: ", { size: 21 }),
+      run("  Date: ", { size: 21 }),
       run("\t", {}),
     ],
   });
@@ -666,7 +666,7 @@ export async function generateWorksheetDocx(options: WorksheetDocxOptions): Prom
     new Paragraph({
       spacing: { after: 40 },
       children: [
-        run(answers ? "TEACHER COPY 教師版  ·  ANSWER KEY 答案" : "WORKSHEET 工作紙", {
+        run(answers ? "TEACHER COPY  ·  ANSWER KEY" : "WORKSHEET", {
           bold: true,
           size: 18,
           color: answers ? ANSWER : ACCENT.blanks,
@@ -680,7 +680,7 @@ export async function generateWorksheetDocx(options: WorksheetDocxOptions): Prom
     new Paragraph({
       spacing: { after: 80 },
       children: [
-        run("Consolidation Practice 鞏固練習", { size: 21, color: MUTED }),
+        run("Consolidation Practice", { size: 21, color: MUTED }),
         run(`   |   ${LEVEL_LABEL[level]}`, { size: 21, color: MUTED }),
       ],
     }),
@@ -696,7 +696,7 @@ export async function generateWorksheetDocx(options: WorksheetDocxOptions): Prom
           new Paragraph({
             alignment: AlignmentType.RIGHT,
             spacing: { after: 120 },
-            children: [run(`Total score 總分:  ______ / ${totalMarks}`, { size: 21, bold: true })],
+            children: [run(`Total score:  ______ / ${totalMarks}`, { size: 21, bold: true })],
           }),
         ]),
     ...(qr && options.accessCode ? [qrQuickLink(qr, options.accessCode, level), spacer(160)] : []),
@@ -721,7 +721,7 @@ export async function generateWorksheetDocx(options: WorksheetDocxOptions): Prom
                 tabStops: [{ type: TabStopType.RIGHT, position: CONTENT_WIDTH }],
                 children: [
                   run("Mr.🆖 DiscussAI", { size: 16, color: MUTED }),
-                  run("\t" + (answers ? "Teacher copy 教師版" : "Student worksheet 學生工作紙"), {
+                  run("\t" + (answers ? "Teacher copy" : "Student worksheet"), {
                     size: 16,
                     color: answers ? ANSWER : MUTED,
                   }),
