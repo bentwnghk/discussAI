@@ -56,22 +56,32 @@ function readScores(raw: unknown): PracticeScores {
   return scores;
 }
 
-/** The exercises with a run that was left part-way. */
-function readPaused(raw: unknown): PracticeReportWorksheet["paused"] {
+/**
+ * The exercises with a run that was left part-way, and the XP banked in every
+ * saved run. The hub's rank bar counts a paused run's points and bonus XP
+ * (savedRunsXp), so the report counts them too, run finished or not.
+ */
+function readRuns(raw: unknown): {
+  paused: PracticeReportWorksheet["paused"];
+  pausedXp: number;
+} {
   const runs = asRecord(raw);
-  if (!runs) return [];
+  if (!runs) return { paused: [], pausedXp: 0 };
   const paused: PracticeReportWorksheet["paused"] = [];
+  let pausedXp = 0;
   for (const exercise of REPORT_EXERCISES) {
     const run = asRecord(runs[exercise]);
     if (!run) continue;
     // The worksheet's item count is not known here, so the position is only
     // checked to be a non-negative one.
     const checked = sanitizeRun(run, Number.MAX_SAFE_INTEGER);
-    if (checked && runHasProgress(checked)) {
+    if (!checked) continue;
+    pausedXp += checked.points + checked.bonusXp;
+    if (runHasProgress(checked)) {
       paused.push({ exercise, savedAt: typeof run.savedAt === "string" ? run.savedAt : null });
     }
   }
-  return paused;
+  return { paused, pausedXp };
 }
 
 /**
@@ -87,6 +97,7 @@ export function buildPracticeReport(sources: PracticeReportSource[]): PracticeRe
     for (const level of REPORT_LEVELS) {
       const parsed = worksheetSchema.safeParse(stored[level]);
       if (!parsed.success) continue;
+      const { paused, pausedXp } = readRuns(parsed.data.runs);
       worksheets.push({
         sessionId: source.id,
         title: source.title,
@@ -96,9 +107,9 @@ export function buildPracticeReport(sources: PracticeReportSource[]): PracticeRe
         email: source.email,
         level,
         createdAt: parsed.data.createdAt,
-        xp: Math.round(parsed.data.xp),
+        xp: Math.round(parsed.data.xp) + pausedXp,
         scores: readScores(parsed.data.scores),
-        paused: readPaused(parsed.data.runs),
+        paused,
         practiceCreditsUsed: Number.isFinite(source.practiceCreditsUsed)
           ? Math.max(0, source.practiceCreditsUsed)
           : 0,

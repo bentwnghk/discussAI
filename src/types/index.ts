@@ -171,7 +171,7 @@ export interface PracticeReportWorksheet {
   level: ContentLevel;
   /** When the worksheet was created. */
   createdAt: string;
-  /** XP earned on it online. */
+  /** XP earned on it online, including what runs left part-way have banked (as the hub's rank bar counts it). */
   xp: number;
   /** Best result of each exercise finished so far; empty until one is. */
   scores: PracticeScores;

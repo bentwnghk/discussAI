@@ -69,7 +69,8 @@ describe("buildPracticeReport", () => {
       email: "chan@example.com",
       level: "original",
       createdAt: "2026-11-20T02:00:00.000Z",
-      xp: 120,
+      // 120 banked by finished runs, plus the paused scramble run's 10 + 1.
+      xp: 131,
       practiceCreditsUsed: 1.5,
     });
   });
@@ -148,9 +149,26 @@ describe("buildPracticeReport", () => {
   });
 
   test("counts XP it cannot make sense of as none", () => {
-    const worksheets = report({ original: stored({ xp: "lots" }) });
+    const worksheets = report({ original: stored({ xp: "lots", runs: {} }) });
 
     expect(worksheets[0]?.xp).toBe(0);
+  });
+
+  test("counts a paused run's points and bonus XP with the total, as the hub's rank bar does", () => {
+    const worksheets = report({
+      original: stored({
+        runs: {
+          // Left part-way: the hub banks its 10 points and 1 bonus XP.
+          scramble: stored().runs.scramble,
+          // The hub counts a run's XP even where there is nothing to resume.
+          matching: { index: 0, points: 4, bonusXp: 2, streak: 0, bestStreak: 0, item: null, savedAt: PLAYED },
+          // Not a run at all: nothing to add.
+          blanks: { index: "two", points: 99, bonusXp: 99, savedAt: PLAYED },
+        },
+      }),
+    });
+
+    expect(worksheets[0]?.xp).toBe(120 + 10 + 1 + 4 + 2);
   });
 
   test("reads the worksheets the score and run routes write", () => {
@@ -182,6 +200,7 @@ describe("buildPracticeReport", () => {
 
     expect(worksheet?.scores.blanks?.percent).toBe(100);
     expect(worksheet?.paused).toEqual([{ exercise: "matching", savedAt: PLAYED }]);
-    expect(worksheet?.xp).toBe(43);
+    // 43 from finished runs, plus the paused matching run's 5 points.
+    expect(worksheet?.xp).toBe(48);
   });
 });

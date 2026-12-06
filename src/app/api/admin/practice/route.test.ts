@@ -127,7 +127,8 @@ describe("GET /api/admin/practice", () => {
       email: "student@example.com",
       level: "original",
       createdAt: "2026-11-20T02:00:00.000Z",
-      xp: 120,
+      // 120 banked by finished runs, plus the paused scramble run's 10 + 1.
+      xp: 131,
       scores: { blanks: { percent: 80, points: 16, max: 20, stars: 2, playedAt: PLAYED } },
       paused: [{ exercise: "scramble", savedAt: "2026-12-02T09:00:00.000Z" }],
       practiceCreditsUsed: 1.5,
