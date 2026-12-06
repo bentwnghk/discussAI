@@ -196,7 +196,8 @@ function textWithBlanks(
 function qrQuickLink(
   qr: Buffer,
   code: string,
-  level: ContentLevel
+  level: ContentLevel,
+  appOrigin?: string
 ): Table {
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
@@ -217,7 +218,9 @@ function qrQuickLink(
               para(
                 [
                   run(
-                    `Scan the QR code, or go to the Listen page and enter the access code ${code}.${
+                    `Scan the QR code, or go to the Listen page${
+                      appOrigin ? ` (${appOrigin}/listen)` : ""
+                    } and enter the access code ${code}.${
                       level === "original" ? "" : ` Choose the ${LEVEL_LABEL[level]} version.`
                     }`,
                     { size: 19, color: MUTED }
@@ -699,7 +702,9 @@ export async function generateWorksheetDocx(options: WorksheetDocxOptions): Prom
             children: [run(`Total score:  ______ / ${totalMarks}`, { size: 21, bold: true })],
           }),
         ]),
-    ...(qr && options.accessCode ? [qrQuickLink(qr, options.accessCode, level), spacer(160)] : []),
+    ...(qr && options.accessCode
+      ? [qrQuickLink(qr, options.accessCode, level, options.appOrigin), spacer(160)]
+      : []),
   ];
 
   const doc = new Document({
