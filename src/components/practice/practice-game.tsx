@@ -41,7 +41,8 @@ const GAMES: {
 export function PracticeGame({ data }: { data: PracticeData }) {
   const { worksheet, items, sessionId, level } = data;
   const coach = useCoach(sessionId, level);
-  const controls = useProgress();
+  // XP saved on this worksheet from earlier visits seeds the bar; this visit adds on top.
+  const controls = useProgress(worksheet.xp ?? 0);
   const [playing, setPlaying] = useState<WorksheetExercise | null>(null);
   const [scores, setScores] = useState<PracticeScores>(worksheet.scores ?? {});
 
@@ -55,12 +56,12 @@ export function PracticeGame({ data }: { data: PracticeData }) {
   );
 
   const finish = useCallback(
-    async (exercise: WorksheetExercise, points: number, max: number) => {
+    async (exercise: WorksheetExercise, points: number, max: number, xp: number) => {
       try {
         const res = await fetch("/api/worksheet/score", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId, level, exercise, points, max }),
+          body: JSON.stringify({ sessionId, level, exercise, points, max, xp }),
         });
         if (!res.ok) return;
         const body = (await res.json()) as {

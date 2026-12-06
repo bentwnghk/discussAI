@@ -73,6 +73,7 @@ export function summarizeWorksheets(worksheets: Worksheets | null): WorksheetSum
       summaries[level as keyof WorksheetSummaries] = {
         createdAt: worksheet.createdAt,
         scores: worksheet.scores,
+        xp: worksheet.xp,
       };
     }
   }

@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
 import { summarizeWorksheets } from "@/lib/db/discussion-sessions";
-import { mergeBestScore } from "@/lib/worksheet/score";
+import { addXp, mergeBestScore, MAX_XP_PER_RUN } from "@/lib/worksheet/score";
 import type { Worksheets } from "@/types";
 
 const scoreSchema = z.object({
@@ -14,6 +14,8 @@ const scoreSchema = z.object({
   exercise: z.enum(["blanks", "scramble", "matching"]),
   points: z.number().int().min(0).max(5000),
   max: z.number().int().min(1).max(5000),
+  /** XP earned by this run, added to the worksheet's total. */
+  xp: z.number().int().min(0).max(MAX_XP_PER_RUN),
 });
 
 export async function POST(req: NextRequest) {
@@ -27,7 +29,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success || parsed.data.points > parsed.data.max) {
     return NextResponse.json({ error: "Invalid score." }, { status: 400 });
   }
-  const { sessionId, level, exercise, points, max } = parsed.data;
+  const { sessionId, level, exercise, points, max, xp } = parsed.data;
 
   // Read, merge and write in one transaction, so two tabs cannot overwrite each other's best.
   const result = await db.transaction(async (tx) => {
@@ -41,7 +43,10 @@ export async function POST(req: NextRequest) {
     if (!worksheets || !worksheet) return null;
 
     const { scores, isBest } = mergeBestScore(worksheet.scores, exercise, points, max);
-    const updated: Worksheets = { ...worksheets, [level]: { ...worksheet, scores } };
+    const updated: Worksheets = {
+      ...worksheets,
+      [level]: { ...worksheet, scores, xp: addXp(worksheet.xp, xp) },
+    };
     await tx
       .update(discussionSessions)
       .set({ worksheets: updated })

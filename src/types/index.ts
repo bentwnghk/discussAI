@@ -76,6 +76,8 @@ export interface Worksheet {
   createdAt: string;
   /** Best result of each exercise played online; a new worksheet starts without. */
   scores?: PracticeScores;
+  /** XP earned online, kept across visits; a new worksheet starts at 0. */
+  xp?: number;
   /** Per transcript turn, the indexes of the words to blank out (see `tokenize`). */
   blanks: number[][];
   prompts: WorksheetPrompt[];
@@ -102,7 +104,7 @@ export type PracticeScores = Partial<Record<WorksheetExercise, PracticeScore>>;
 
 /** What the history page needs to know about a stored worksheet. */
 export type WorksheetSummaries = Partial<
-  Record<ContentLevel, { createdAt: string; scores?: PracticeScores }>
+  Record<ContentLevel, { createdAt: string; scores?: PracticeScores; xp?: number }>
 >;
 
 export interface AdjustResponse {

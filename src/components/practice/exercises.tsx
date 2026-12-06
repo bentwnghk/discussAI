@@ -37,7 +37,8 @@ export interface ExerciseProps {
   coach: ReturnType<typeof useCoach>;
   controls: RunControls;
   best: PracticeScore | null;
-  onFinish: (exercise: WorksheetExercise, points: number, max: number) => void;
+  /** `xp` is what the finished run earned, added to the worksheet's saved total. */
+  onFinish: (exercise: WorksheetExercise, points: number, max: number, xp: number) => void;
   onExit: () => void;
 }
 
@@ -66,7 +67,7 @@ export function ListenAndFill({ worksheet, items, coach, controls, best, onFinis
   const title = EXERCISE_LABELS.blanks;
   const max = turns.length * POINTS_PER_ITEM;
 
-  useFinishOnce(run.finished, () => onFinish("blanks", run.points, max));
+  useFinishOnce(run.finished, () => onFinish("blanks", run.points, max, run.points + run.bonusXp));
 
   if (run.finished) {
     return (
@@ -146,7 +147,7 @@ export function SentenceBuilder({ worksheet, coach, controls, best, onFinish, on
   const title = EXERCISE_LABELS.scramble;
   const max = sentences.length * POINTS_PER_ITEM;
 
-  useFinishOnce(run.finished, () => onFinish("scramble", run.points, max));
+  useFinishOnce(run.finished, () => onFinish("scramble", run.points, max, run.points + run.bonusXp));
 
   if (run.finished) {
     return (
@@ -240,7 +241,7 @@ export function StrategyMatch({ worksheet, coach, controls, best, onFinish, onEx
   const settled = pairs.filter((p) => p.status !== "open").length;
   const finished = settled === strategies.length;
   const points = pairs.reduce((sum, p) => sum + p.points, 0);
-  useFinishOnce(finished, () => onFinish("matching", points, max));
+  useFinishOnce(finished, () => onFinish("matching", points, max, points + bonusXp));
 
   const taken = new Set(pairs.flatMap((p, i) => (p.status === "open" ? [] : [i])));
 

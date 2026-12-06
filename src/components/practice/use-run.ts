@@ -15,9 +15,12 @@ export interface RunControls {
   award: (points: number, firstTry: boolean) => number;
 }
 
-/** XP and the first-try streak, kept across the three exercises of one visit. */
-export function useProgress(): RunControls {
-  const [progress, setProgress] = useState<Progress>({ xp: 0, streak: 0, bestStreak: 0 });
+/**
+ * XP and the first-try streak, kept across the three exercises of one visit.
+ * `savedXp` seeds the XP with what earlier visits earned on this worksheet.
+ */
+export function useProgress(savedXp = 0): RunControls {
+  const [progress, setProgress] = useState<Progress>({ xp: savedXp, streak: 0, bestStreak: 0 });
   const award = useCallback((points: number, firstTry: boolean) => {
     let bonus = 0;
     setProgress((prev) => {

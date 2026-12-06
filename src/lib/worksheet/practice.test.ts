@@ -16,7 +16,7 @@ import {
   starsFor,
   streakBonus,
 } from "@/lib/worksheet/practice";
-import { mergeBestScore } from "@/lib/worksheet/score";
+import { mergeBestScore, addXp } from "@/lib/worksheet/score";
 import type { DialogueItem, Worksheet } from "@/types";
 
 const ITEMS: DialogueItem[] = [
@@ -162,6 +162,18 @@ describe("estimateSegments", () => {
       { start: 0, end: 4 },
       { start: 4, end: 12 },
     ]);
+  });
+});
+
+describe("addXp", () => {
+  test("adds each run's XP to the saved total", () => {
+    expect(addXp(undefined, 12)).toBe(12);
+    expect(addXp(12, 8)).toBe(20);
+  });
+  test("clamps a run's contribution and tolerates junk", () => {
+    expect(addXp(10, 9999)).toBe(10 + 5000);
+    expect(addXp(10, -5)).toBe(10);
+    expect(addXp(10, 7.6)).toBe(18);
   });
 });
 
