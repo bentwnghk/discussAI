@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ClipboardList, Download, Gamepad2, Loader2, RefreshCw } from "lucide-react";
+import { ArrowRight, ClipboardList, Download, Gamepad2, Loader2, Lock, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -129,6 +129,8 @@ export function WorksheetCard({
     cost === null ? null : cost === 0 ? "Free with your own API key" : `${cost} credits`;
 
   const chosen = selected.filter((id) => !(id === "blanks" && noAudio));
+  // The teacher copy stays locked until the answers code is in.
+  const teacherLocked = needsAnswersCode && !answersCodeInput.trim();
 
   const toggle = (id: WorksheetExercise) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -329,25 +331,7 @@ export function WorksheetCard({
                     </label>
                   ))}
                 </fieldset>
-                {needsAnswersCode && (
-                  <div className="space-y-1">
-                    <Input
-                      value={answersCodeInput}
-                      onChange={(e) => {
-                        setAnswersCodeInput(e.target.value.toUpperCase());
-                        setAnswersCodeError(null);
-                      }}
-                      placeholder="Answers code from your teacher"
-                      aria-label="Answers code from your teacher"
-                      className="max-w-48 font-mono tracking-widest uppercase"
-                      maxLength={6}
-                    />
-                    {answersCodeError && (
-                      <p className="text-xs text-destructive">{answersCodeError}</p>
-                    )}
-                  </div>
-                )}
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     onClick={() => download("student")}
                     disabled={chosen.length === 0 || !!downloading || generating}
@@ -359,18 +343,35 @@ export function WorksheetCard({
                     )}
                     Student worksheet 學生版
                   </Button>
+                  {/* Kept as one unit, so the code and the button it unlocks never wrap apart. */}
+                  {needsAnswersCode && (
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={answersCodeInput}
+                        onChange={(e) => {
+                          setAnswersCodeInput(e.target.value.toUpperCase());
+                          setAnswersCodeError(null);
+                        }}
+                        placeholder="Answers code"
+                        aria-label="Answers code from your teacher"
+                        className="w-40 font-mono tracking-widest uppercase"
+                        maxLength={6}
+                      />
+                      <ArrowRight
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  )}
                   <Button
                     variant="outline"
                     onClick={() => download("teacher")}
-                    disabled={
-                      chosen.length === 0 ||
-                      !!downloading ||
-                      generating ||
-                      (needsAnswersCode && !answersCodeInput.trim())
-                    }
+                    disabled={chosen.length === 0 || !!downloading || generating || teacherLocked}
                   >
                     {downloading === "teacher" ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : teacherLocked ? (
+                      <Lock className="mr-2 h-4 w-4" />
                     ) : (
                       <Download className="mr-2 h-4 w-4" />
                     )}
@@ -385,6 +386,9 @@ export function WorksheetCard({
                     Make a new one{costText ? ` (${costText})` : ""}
                   </Button>
                 </div>
+                {needsAnswersCode && answersCodeError && (
+                  <p className="text-xs text-destructive">{answersCodeError}</p>
+                )}
                 {chosen.length === 0 && (
                   <p className="text-xs text-destructive">Choose at least one exercise.</p>
                 )}
