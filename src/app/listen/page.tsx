@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { TranscriptDisplay } from "@/components/discuss/transcript-display";
-import { LearningNotes } from "@/components/discuss/learning-notes";
+import { AudioPlayer } from "@/components/discuss/audio-player";
+import { SessionTabs } from "@/components/history/session-tabs";
 import type {
   AdjustLevel,
   ContentLevel,
@@ -194,23 +194,21 @@ export default function ListenPage() {
                     ))}
                   </div>
                 )}
-                {expired ? (
-                  <p className="text-muted-foreground">Audio has expired.</p>
-                ) : (
-                  <audio
-                    key={audioSrc}
-                    controls
-                    className="w-full"
-                    src={audioSrc}
-                  >
-                    Your browser does not support the audio element.
-                  </audio>
-                )}
+                {expired && <p className="text-muted-foreground">Audio has expired.</p>}
               </CardContent>
             </Card>
 
-            <TranscriptDisplay items={transcript} />
-            {learningNotes && <LearningNotes notes={learningNotes} accessCode={submittedCode} />}
+            {!expired && <AudioPlayer key={audioSrc} src={audioSrc} floatOnScroll />}
+
+            <Suspense fallback={null}>
+              <SessionTabs
+                urlSync
+                content={
+                  learningNotes ? { level, items: transcript, learningNotes } : null
+                }
+                accessCode={submittedCode}
+              />
+            </Suspense>
           </>
         )}
       </div>

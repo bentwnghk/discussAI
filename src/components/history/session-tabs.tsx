@@ -77,27 +77,40 @@ const TABS: TabDef[] = [
 ];
 
 interface SessionTabsProps {
-  taskText: string | null;
+  taskText?: string | null;
   /** The transcript and notes of the level chosen in Adjust Level. */
   content: ActiveContent | null;
-  sessionId: string;
-  worksheet: ReactNode;
-  onPlaybackCharged: (playbackCreditsUsed: number) => void;
+  /** Saved session that listen-aloud charges are attributed to. */
+  sessionId?: string | null;
+  /** Public /listen access code: playback is charged to the session owner. */
+  accessCode?: string | null;
+  /** Without it there is no Worksheet tab. */
+  worksheet?: ReactNode;
+  onPlaybackCharged?: (playbackCreditsUsed: number) => void;
+  /** Keep the open tab in `?tab=` (not for tabs inside a dialog, whose page owns the URL). */
+  urlSync?: boolean;
+  /** Where the tab bar sticks, and how it blends in, e.g. under the site header. */
+  stickyClassName?: string;
 }
 
 export function SessionTabs({
-  taskText,
+  taskText = null,
   content,
-  sessionId,
+  sessionId = null,
+  accessCode = null,
   worksheet,
   onPlaybackCharged,
+  urlSync = false,
+  stickyClassName = "top-16 bg-background/95 supports-[backdrop-filter]:bg-background/70",
 }: SessionTabsProps) {
-  const available = TABS.filter((tab) =>
-    tab.id === "task" ? !!taskText : !!content
-  );
+  const available = TABS.filter((tab) => {
+    if (tab.id === "task") return !!taskText;
+    if (tab.id === "worksheet") return !!content && !!worksheet;
+    return !!content;
+  });
 
   const searchParams = useSearchParams();
-  const requested = searchParams.get("tab");
+  const requested = urlSync ? searchParams.get("tab") : null;
   const [selected, setSelected] = useState<string | null>(requested);
   // A link may name a tab that this session does not have.
   const value =
@@ -107,6 +120,7 @@ export function SessionTabs({
 
   const select = (next: string) => {
     setSelected(next);
+    if (!urlSync) return;
     const params = new URLSearchParams(window.location.search);
     params.set("tab", next);
     window.history.replaceState(null, "", `?${params.toString()}`);
@@ -114,7 +128,7 @@ export function SessionTabs({
 
   return (
     <Tabs value={value} onValueChange={(next) => select(String(next))} className="gap-4">
-      <div className="sticky top-16 z-30 -mx-4 border-b bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+      <div className={cn("sticky z-30 -mx-4 border-b px-4 py-2 backdrop-blur", stickyClassName)}>
         <TabsList
           aria-label="Session sections"
           className="h-auto w-full justify-start gap-1.5 overflow-x-auto bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -164,13 +178,16 @@ export function SessionTabs({
                 notes={content.learningNotes}
                 section={section}
                 sessionId={sessionId}
+                accessCode={accessCode}
                 onPlaybackCharged={onPlaybackCharged}
               />
             </TabsContent>
           ))}
-          <TabsContent value="worksheet" keepMounted>
-            {worksheet}
-          </TabsContent>
+          {worksheet && (
+            <TabsContent value="worksheet" keepMounted>
+              {worksheet}
+            </TabsContent>
+          )}
         </>
       )}
     </Tabs>

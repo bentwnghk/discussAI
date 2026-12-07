@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AdjustableContent } from "@/components/discuss/adjustable-content";
+import { SessionTabs } from "@/components/history/session-tabs";
 import { PracticeSkeleton } from "@/components/admin/practice-ui";
 import type {
   AdjustedVersions,
@@ -956,20 +957,6 @@ export default function AdminDashboardPage() {
                   : `${formatCredits(detailSession.totalCreditsUsed)} credits`}
               </p>
               <Separator />
-              {detailSession.inputText && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>📌 Task 任務</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="max-h-64 overflow-y-auto rounded-md bg-muted p-4">
-                      <pre className="whitespace-pre-wrap text-sm leading-relaxed font-sans">
-                        {detailSession.inputText}
-                      </pre>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
               <AdjustableContent
                 sessionId={null}
                 sessionType={detailSession.sessionType === "response" ? "response" : "discussion"}
@@ -985,6 +972,13 @@ export default function AdminDashboardPage() {
                     : null
                 }
                 readOnly
+                renderSections={(content) => (
+                  <SessionTabs
+                    taskText={detailSession.inputText}
+                    content={content}
+                    stickyClassName="top-0 bg-popover/95 supports-[backdrop-filter]:bg-popover/80"
+                  />
+                )}
               />
             </div>
           ) : null}
