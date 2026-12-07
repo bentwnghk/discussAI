@@ -319,7 +319,7 @@ function PhoneMock() {
       <div className="mx-auto mt-2 h-1.5 w-16 rounded-full bg-slate-800 dark:bg-slate-600" />
       <div className="space-y-3 p-4 pt-3">
         <p className="flex items-center justify-center gap-1.5 text-center text-sm font-bold text-slate-900 dark:text-slate-50">
-          <Headphones className="h-4 w-4 shrink-0" aria-hidden /> Listen to Discussion
+          <Headphones className="h-4 w-4 shrink-0" aria-hidden /> Listen &amp; Study
         </p>
         <div className="flex gap-2">
           <span className="flex-1 rounded-md border bg-white px-2 py-1.5 text-center font-mono text-xs font-bold tracking-widest text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50">

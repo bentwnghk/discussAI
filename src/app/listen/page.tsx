@@ -197,15 +197,17 @@ export default function ListenPage() {
   }`;
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-3xl">
+    <div className="container mx-auto px-4 py-8 max-w-5xl">
       <div className="space-y-6">
         <div className="text-center space-y-2">
           <h1 className="text-3xl font-bold flex items-center justify-center gap-2">
             <Headphones className="size-8" />
-            Listen to Discussion
+            Listen &amp; Study
           </h1>
           <p className="text-muted-foreground">
-            Enter the access code from your Word document to listen to the discussion audio.
+            Enter the access code from your Word document to listen and read along —
+            the task, transcript, ideas, language and strategies are all here.
+            Sign in to keep a copy, with its worksheet, in your history.
           </p>
         </div>
 
