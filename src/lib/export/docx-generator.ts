@@ -6,6 +6,7 @@ import {
   Header,
   HeadingLevel,
   ImageRun,
+  LeaderType,
   LevelFormat,
   type IParagraphOptions as ParagraphOptions,
   LineRuleType,
@@ -49,13 +50,21 @@ const ACCENT = {
   strategies: "DB2777", // pink   — the Strategies tab
 };
 
-/** Speaker label cells, same tints as the worksheet's Fill in the Blanks table. */
-const SPEAKER_BG: Record<DialogueItem["speaker"], string> = {
-  "Candidate A": "DBEAFE",
-  "Candidate B": "FEF9C3",
-  "Candidate C": "DCFCE7",
-  "Candidate D": "FCE7F3",
-  Speaker: "E0E7FF",
+/** Speaker cards, the original pastel fills with a bright left bar. */
+const SPEAKER_BG_COLORS: Record<DialogueItem["speaker"], string> = {
+  "Candidate A": "EFF6FF",
+  "Candidate B": "FEFCE8",
+  "Candidate C": "F0FDF4",
+  "Candidate D": "FDF2F8",
+  Speaker: "EEF2FF",
+};
+
+const SPEAKER_BORDER_COLORS: Record<DialogueItem["speaker"], string> = {
+  "Candidate A": "60A5FA",
+  "Candidate B": "FACC15",
+  "Candidate C": "4ADE80",
+  "Candidate D": "F472B6",
+  Speaker: "818CF8",
 };
 
 const ZEBRA = "F9FAFB";
@@ -181,6 +190,29 @@ function accentCard(
   });
 }
 
+/** The worksheet's fill-in line for the student's details. */
+function nameLine(): Paragraph {
+  return new Paragraph({
+    spacing: { before: 120, after: 80 },
+    tabStops: [
+      { type: TabStopType.LEFT, position: 3900, leader: LeaderType.UNDERSCORE },
+      { type: TabStopType.LEFT, position: 5900, leader: LeaderType.UNDERSCORE },
+      { type: TabStopType.LEFT, position: 7500, leader: LeaderType.UNDERSCORE },
+      { type: TabStopType.LEFT, position: CONTENT_WIDTH, leader: LeaderType.UNDERSCORE },
+    ],
+    children: [
+      run("Name: ", { size: 21 }),
+      run("\t", {}),
+      run("  Class: ", { size: 21 }),
+      run("\t", {}),
+      run("  No.: ", { size: 21 }),
+      run("\t", {}),
+      run("  Date: ", { size: 21 }),
+      run("\t", {}),
+    ],
+  });
+}
+
 function taskCard(taskText: string): Table {
   return accentCard(
     ACCENT.task,
@@ -273,46 +305,47 @@ function textParagraph(text: string, indent = 0): Paragraph {
 
 // ─── Transcript ──────────────────────────────────────────────────────────────
 
-/** One speaker turn, styled like a row of the worksheet's blanks table. */
+/** Dingbat negative circled digits — filled circles with a knocked-out number. */
+function circledNumber(n: number): string {
+  if (n >= 1 && n <= 10) return String.fromCharCode(0x2775 + n); // ❶–❿
+  if (n >= 11 && n <= 20) return String.fromCharCode(0x24ea + n - 10); // ⓫–⓴
+  return `${n}.`; // plain number beyond the circled range
+}
+
+/** One speaker turn: shaded card with a coloured left bar; the turn number
+ * opens the speaker line as a filled circle in the speaker's accent colour. */
 function speakerTurn(item: DialogueItem, index: number): Table {
-  const labelWidth = 1750;
-  const textWidth = CONTENT_WIDTH - labelWidth;
-  const bg = SPEAKER_BG[item.speaker] ?? "F3F4F6";
+  const bg = SPEAKER_BG_COLORS[item.speaker] ?? "FFFFFF";
+  const borderColor = SPEAKER_BORDER_COLORS[item.speaker] ?? "000000";
 
   return new Table({
-    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: [labelWidth, textWidth],
-    layout: TableLayoutType.FIXED,
     rows: [
       new TableRow({
         children: [
           new TableCell({
-            width: { size: labelWidth, type: WidthType.DXA },
-            shading: { fill: bg, type: ShadingType.CLEAR, color: "auto" },
-            margins: { top: 100, bottom: 100, left: 120, right: 120 },
-            borders: { top: THIN, bottom: THIN, left: THIN, right: THIN },
             children: [
-              para([run(`${index + 1}`, { bold: true, size: 26 })], { spacing: { after: 0 } }),
-              para([run(item.speaker, { bold: true, size: 18, color: MUTED })], {
-                spacing: { after: 0 },
-              }),
+              para(
+                [
+                  run(`${circledNumber(index + 1)} `, { bold: true, color: borderColor }),
+                  run(`${item.speaker}:`, { bold: true }),
+                ],
+                { spacing: { after: 60 } }
+              ),
+              para([run(item.text)], { spacing: { after: 0 } }),
             ],
-          }),
-          new TableCell({
-            width: { size: textWidth, type: WidthType.DXA },
-            margins: { top: 100, bottom: 100, left: 160, right: 160 },
-            borders: { top: THIN, bottom: THIN, left: THIN, right: THIN },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                spacing: { line: 420, lineRule: LineRuleType.AUTO, after: 0 },
-                children: [run(item.text)],
-              }),
-            ],
+            shading: { type: ShadingType.CLEAR, fill: bg },
+            borders: {
+              left: { style: BorderStyle.SINGLE, size: 24, color: borderColor },
+              top: NO_BORDER,
+              bottom: NO_BORDER,
+              right: NO_BORDER,
+            },
+            margins: { top: 120, bottom: 120, left: 140, right: 140 },
           }),
         ],
       }),
     ],
+    width: { size: 100, type: WidthType.PERCENTAGE },
   });
 }
 
@@ -967,6 +1000,7 @@ export async function generateDocx(
       border: { bottom: { style: BorderStyle.SINGLE, size: 18, color: INK, space: 6 } },
       children: [],
     }),
+    nameLine(),
     ...(taskText ? [taskCard(taskText), spacer(200)] : []),
     ...(qrBuffer && accessCode
       ? [listenQuickLink(qrBuffer, accessCode, appOrigin), spacer(120)]

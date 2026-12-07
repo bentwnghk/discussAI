@@ -77,10 +77,18 @@ describe("generateDocx", () => {
     expect(document).toContain("Language");
     expect(document).toContain("Communication Strategies");
 
-    // Transcript turn tables label every speaker
+    // Transcript turns label every speaker, the turn number as a filled circle
     for (const speaker of ["Candidate A", "Candidate B", "Candidate C", "Candidate D"]) {
       expect(document).toContain(speaker);
     }
+    expect(document).toContain("\u2776 "); // ❶ — filled-circle turn number
+
+    // Front page: the worksheet's Name / Class / No. / Date fill-in line
+    expect(document).toContain("Name: ");
+    expect(document).toContain("  Class: ");
+    expect(document).toContain("  No.: ");
+    expect(document).toContain("  Date: ");
+    expect(document).toContain('w:leader="underscore"');
 
     // Study notes content renders
     expect(document).toContain("Broadens horizons");
@@ -98,7 +106,7 @@ describe("generateDocx", () => {
     expect(document).toContain('w:color w:val="7C3AED"'); // language purple
     expect(document).toContain('w:color w:val="DB2777"'); // strategies pink
     expect(document).toContain('w:fill="FFFBEB"'); // task card
-    expect(document).toContain('w:fill="DBEAFE"'); // Candidate A label cell
+    expect(document).toContain('w:fill="EFF6FF"'); // Candidate A speaker card
     expect(document).toContain('w:fill="EEF2FF"'); // ideas note cards
     expect(document).toContain('w:fill="7C3AED"'); // language table header
     expect(document).toContain('w:fill="F9FAFB"'); // zebra rows
@@ -125,8 +133,8 @@ describe("generateDocx", () => {
 
     expect(document).toContain("Individual Response 個人回應");
     expect(document).toContain("In my opinion, schools should organise more exchange trips.");
-    // No group-discussion turn tables or turn counter
+    // No group-discussion turn cards, turn counter or name line
     expect(document).not.toContain("turns");
-    expect(document).not.toContain('w:fill="DBEAFE"');
+    expect(document).not.toContain('w:fill="EFF6FF"');
   });
 });
