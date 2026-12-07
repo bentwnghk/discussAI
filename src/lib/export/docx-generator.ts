@@ -347,7 +347,9 @@ function speakerTurn(item: DialogueItem, index: number): Table {
                 ],
                 { spacing: { after: 60 } }
               ),
-              para([run(item.text)], { spacing: { after: 0 } }),
+              para([run(item.text)], {
+                spacing: { after: 0, line: 420, lineRule: LineRuleType.AUTO },
+              }),
             ],
             shading: { type: ShadingType.CLEAR, fill: bg },
             borders: {

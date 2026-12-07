@@ -84,6 +84,7 @@ describe("generateDocx", () => {
     }
     expect(document).toContain("\u2776"); // ❶ — filled-circle turn number
     expect(document).toContain('w:color w:val="000000"'); // circle prints pure black
+    expect(document).toContain('w:line="420" w:lineRule="auto"'); // relaxed line spacing in the cards
 
     // Front page: the worksheet's Name / Class / No. / Date fill-in line
     expect(document).toContain("Name: ");
@@ -139,6 +140,9 @@ describe("generateDocx", () => {
 
     expect(document).toContain("Individual Response 個人回應");
     expect(document).toContain("In my opinion, schools should organise more exchange trips.");
+    // The flowing response paragraphs use the same relaxed line spacing as the
+    // discussion speaker cards
+    expect(document).toContain('w:line="420" w:lineRule="auto"');
     // No group-discussion turn cards, turn counter or name line
     expect(document).not.toContain("turns");
     expect(document).not.toContain('w:fill="EFF6FF"');
