@@ -1,42 +1,255 @@
 import {
+  AlignmentType,
+  BorderStyle,
   Document,
-  Paragraph,
-  TextRun,
+  Footer,
+  Header,
   HeadingLevel,
+  ImageRun,
+  LevelFormat,
+  type IParagraphOptions as ParagraphOptions,
+  LineRuleType,
   Packer,
+  PageNumber,
+  Paragraph,
+  ShadingType,
   Table,
-  TableRow,
   TableCell,
   TableLayoutType,
+  TableRow,
+  TabStopType,
+  TextRun,
+  VerticalAlign,
   WidthType,
-  AlignmentType,
-  ShadingType,
-  LevelFormat,
-  BorderStyle,
-  ImageRun,
 } from "docx";
 import * as cheerio from "cheerio";
 import type { Element as DomElement, Text as DomText } from "domhandler";
-import type { DialogueItem, LearningNotes, Speaker } from "@/types";
+import type { DialogueItem, LearningNotes } from "@/types";
 import { normalizeLearningNotes } from "@/lib/ai/notes-formatter";
 import { parseNotesStructure } from "@/lib/ai/notes-structure";
 import QRCode from "qrcode";
 
-const SPEAKER_BG_COLORS: Record<Speaker, string> = {
-  "Candidate A": "EFF6FF",
-  "Candidate B": "FEFCE8",
-  "Candidate C": "F0FDF4",
-  "Candidate D": "FDF2F8",
+// ─── Design system (mirrors worksheet-docx.ts) ───────────────────────────────
+
+const PAGE_WIDTH = 11906;
+const PAGE_HEIGHT = 16838;
+const MARGIN = 1134;
+const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
+
+const FONT = { ascii: "Arial", hAnsi: "Arial", cs: "Arial", eastAsia: "Microsoft JhengHei" };
+const INK = "1F2937";
+const MUTED = "6B7280";
+
+/** Section accents — one per part of the document, matching the app's tab colours. */
+const ACCENT = {
+  transcript: "0284C7", // sky    — the Transcript tab
+  task: "D97706", // amber  — the Task tab
+  ideas: "4F46E5", // indigo — the Ideas tab
+  language: "7C3AED", // purple — the Language tab
+  strategies: "DB2777", // pink   — the Strategies tab
 };
 
-const SPEAKER_BORDER_COLORS: Record<Speaker, string> = {
-  "Candidate A": "60A5FA",
-  "Candidate B": "FACC15",
-  "Candidate C": "4ADE80",
-  "Candidate D": "F472B6",
+/** Speaker label cells, same tints as the worksheet's Fill in the Blanks table. */
+const SPEAKER_BG: Record<DialogueItem["speaker"], string> = {
+  "Candidate A": "DBEAFE",
+  "Candidate B": "FEF9C3",
+  "Candidate C": "DCFCE7",
+  "Candidate D": "FCE7F3",
+  Speaker: "E0E7FF",
 };
+
+const ZEBRA = "F9FAFB";
+const THIN = { style: BorderStyle.SINGLE, size: 4, color: "D1D5DB" };
+const NO_BORDER = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+const NO_BORDERS = { top: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER, right: NO_BORDER };
 
 const ORDERED_NUMBERING_REF = "ordered-list";
+
+interface NotesTheme {
+  accent: string;
+  bg: string;
+  exampleBg: string;
+}
+
+const IDEAS_THEME: NotesTheme = { accent: ACCENT.ideas, bg: "EEF2FF", exampleBg: "FFFFFF" };
+const STRATEGIES_THEME: NotesTheme = { accent: ACCENT.strategies, bg: "FDF2F8", exampleBg: "FFFFFF" };
+
+// ─── Small builders ──────────────────────────────────────────────────────────
+
+function run(
+  text: string,
+  opts: { bold?: boolean; italics?: boolean; size?: number; color?: string } = {}
+) {
+  return new TextRun({
+    text,
+    font: FONT,
+    size: opts.size ?? 22,
+    bold: opts.bold,
+    italics: opts.italics,
+    color: opts.color ?? INK,
+  });
+}
+
+function para(children: TextRun[], opts: Omit<ParagraphOptions, "children"> = {}) {
+  return new Paragraph({ ...opts, children });
+}
+
+function spacer(after = 120) {
+  return new Paragraph({ children: [], spacing: { after } });
+}
+
+/**
+ * Main section heading: accent number + English + Chinese, a right-aligned
+ * note, and an accent rule underneath — the notes equivalent of the
+ * worksheet's exerciseHeading.
+ */
+function sectionHeading(opts: {
+  number?: number;
+  english: string;
+  chinese: string;
+  accent: string;
+  right?: string;
+}): Paragraph {
+  return new Paragraph({
+    heading: HeadingLevel.HEADING_1,
+    keepNext: true,
+    spacing: { before: 120, after: 160 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: opts.accent, space: 4 } },
+    tabStops: [{ type: TabStopType.RIGHT, position: CONTENT_WIDTH }],
+    children: [
+      ...(opts.number !== undefined
+        ? [run(`${opts.number}  `, { bold: true, size: 30, color: opts.accent })]
+        : []),
+      run(`${opts.english} `, { bold: true, size: 30 }),
+      run(opts.chinese, { bold: true, size: 24, color: MUTED }),
+      ...(opts.right
+        ? [run("\t"), run(opts.right, { size: 20, color: MUTED })]
+        : []),
+    ],
+  });
+}
+
+/** Notes sub-section heading: accent English + muted Chinese, thin accent rule. */
+function subHeading(english: string, chinese: string, accent: string): Paragraph {
+  return new Paragraph({
+    heading: HeadingLevel.HEADING_2,
+    keepNext: true,
+    spacing: { before: 300, after: 140 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: accent, space: 4 } },
+    children: [
+      run(`${english} `, { bold: true, size: 26, color: accent }),
+      run(chinese, { bold: true, size: 22, color: MUTED }),
+    ],
+  });
+}
+
+/** Tinted card with a left accent bar — the worksheet's instruction box. */
+function accentCard(
+  accent: string,
+  bg: string,
+  label: string,
+  lines: Paragraph[]
+): Table {
+  return new Table({
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+    columnWidths: [CONTENT_WIDTH],
+    layout: TableLayoutType.FIXED,
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+            shading: { fill: bg, type: ShadingType.CLEAR, color: "auto" },
+            margins: { top: 120, bottom: 120, left: 180, right: 180 },
+            borders: {
+              top: NO_BORDER,
+              bottom: NO_BORDER,
+              right: NO_BORDER,
+              left: { style: BorderStyle.SINGLE, size: 24, color: accent },
+            },
+            children: [
+              para([run(label, { bold: true, size: 20, color: accent })], {
+                spacing: { after: 80 },
+              }),
+              ...lines,
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+function taskCard(taskText: string): Table {
+  return accentCard(
+    ACCENT.task,
+    "FFFBEB",
+    "Task 任務",
+    taskText
+      .split("\n")
+      .map((line) =>
+        para([run(line || " ", { size: 22 })], { spacing: { after: 70 } })
+      )
+  );
+}
+
+function listenQuickLink(qr: Buffer, code: string, appOrigin?: string): Table {
+  return new Table({
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+    columnWidths: [CONTENT_WIDTH - 1700, 1700],
+    layout: TableLayoutType.FIXED,
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: CONTENT_WIDTH - 1700, type: WidthType.DXA },
+            borders: NO_BORDERS,
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              para([run("Listen to the audio", { bold: true, size: 22 })], {
+                spacing: { after: 40 },
+              }),
+              para(
+                [
+                  run(
+                    `Scan the QR code, or go to the Listen page${
+                      appOrigin ? ` (${appOrigin}/listen)` : ""
+                    } and enter the access code ${code}.`,
+                    { size: 19, color: MUTED }
+                  ),
+                ],
+                { spacing: { after: 0 } }
+              ),
+            ],
+          }),
+          new TableCell({
+            width: { size: 1700, type: WidthType.DXA },
+            borders: NO_BORDERS,
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                children: [
+                  new ImageRun({
+                    type: "png",
+                    data: qr,
+                    transformation: { width: 82, height: 82 },
+                    altText: {
+                      title: "Listen QR code",
+                      description: "QR code to the audio",
+                      name: "listen-qr",
+                    },
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  });
+}
 
 function stripHtml(html: string): string {
   return html
@@ -52,171 +265,86 @@ function stripHtml(html: string): string {
 }
 
 function textParagraph(text: string, indent = 0): Paragraph {
-  return new Paragraph({
-    children: [new TextRun({ text, size: 22 })],
+  return para([run(text)], {
     indent: indent > 0 ? { left: indent * 360 } : undefined,
     spacing: { after: 120 },
   });
 }
 
-function buildTranscriptParagraphs(items: DialogueItem[], qrBuffer?: Buffer | null, accessCode?: string | null, sessionType?: string): (Paragraph | Table)[] {
-  const elements: (Paragraph | Table)[] = [];
+// ─── Transcript ──────────────────────────────────────────────────────────────
 
-  const transcriptHeading = sessionType === "response" ? "📄 Transcript 逐字稿" : "📄 Transcript 逐字稿";
+/** One speaker turn, styled like a row of the worksheet's blanks table. */
+function speakerTurn(item: DialogueItem, index: number): Table {
+  const labelWidth = 1750;
+  const textWidth = CONTENT_WIDTH - labelWidth;
+  const bg = SPEAKER_BG[item.speaker] ?? "F3F4F6";
 
-  if (qrBuffer) {
-    elements.push(
-      new Table({
-        rows: [
-          new TableRow({
+  return new Table({
+    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
+    columnWidths: [labelWidth, textWidth],
+    layout: TableLayoutType.FIXED,
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: labelWidth, type: WidthType.DXA },
+            shading: { fill: bg, type: ShadingType.CLEAR, color: "auto" },
+            margins: { top: 100, bottom: 100, left: 120, right: 120 },
+            borders: { top: THIN, bottom: THIN, left: THIN, right: THIN },
             children: [
-              new TableCell({
-                children: [
-                  new Paragraph({
-                    text: transcriptHeading,
-                    heading: HeadingLevel.HEADING_1,
-                  }),
-                ],
-                borders: {
-                  top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-                  bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-                  left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-                  right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-                },
-                verticalAlign: "center",
+              para([run(`${index + 1}`, { bold: true, size: 26 })], { spacing: { after: 0 } }),
+              para([run(item.speaker, { bold: true, size: 18, color: MUTED })], {
+                spacing: { after: 0 },
               }),
-              new TableCell({
-                children: [
-                  new Paragraph({
-                    children: [
-                      new ImageRun({
-                        data: qrBuffer,
-                        transformation: { width: 100, height: 100 },
-                        type: "png",
-                      }),
-                    ],
-                    alignment: AlignmentType.RIGHT,
-                  }),
-                  ...(accessCode
-                    ? [
-                        new Paragraph({
-                          children: [
-                            new TextRun({
-                              text: "Scan to listen 🔗",
-                              size: 14,
-                              color: "999999",
-                            }),
-                          ],
-                          alignment: AlignmentType.RIGHT,
-                          spacing: { before: 40 },
-                        }),
-                        new Paragraph({
-                          children: [
-                            new TextRun({
-                              text: `Access Code: ${accessCode}`,
-                              bold: true,
-                              size: 16,
-                              color: "666666",
-                            }),
-                          ],
-                          alignment: AlignmentType.RIGHT,
-                        }),
-                      ]
-                    : []),
-                ],
-                borders: {
-                  top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-                  bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-                  left: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-                  right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-                },
-                verticalAlign: "bottom",
+            ],
+          }),
+          new TableCell({
+            width: { size: textWidth, type: WidthType.DXA },
+            margins: { top: 100, bottom: 100, left: 160, right: 160 },
+            borders: { top: THIN, bottom: THIN, left: THIN, right: THIN },
+            verticalAlign: VerticalAlign.CENTER,
+            children: [
+              new Paragraph({
+                spacing: { line: 420, lineRule: LineRuleType.AUTO, after: 0 },
+                children: [run(item.text)],
               }),
             ],
           }),
         ],
-        width: { size: 100, type: WidthType.PERCENTAGE },
-      })
-    );
-  } else {
-    elements.push(
-      new Paragraph({
-        text: transcriptHeading,
-        heading: HeadingLevel.HEADING_1,
-      })
-    );
-  }
+      }),
+    ],
+  });
+}
 
-  elements.push(new Paragraph({ text: "" }));
+function buildTranscript(
+  items: DialogueItem[],
+  sessionType?: string
+): (Paragraph | Table)[] {
+  const out: (Paragraph | Table)[] = [
+    sectionHeading({
+      number: 1,
+      english: "Transcript",
+      chinese: "逐字稿",
+      accent: ACCENT.transcript,
+      right: sessionType === "response" ? undefined : `${items.length} turns`,
+    }),
+    spacer(120),
+  ];
 
-  for (const item of items) {
+  items.forEach((item, i) => {
     if (sessionType === "response") {
-      elements.push(
-        new Paragraph({
-          children: [new TextRun({ text: item.text, size: 22 })],
-          spacing: { after: 160 },
+      out.push(
+        para([run(item.text)], {
+          spacing: { after: 160, line: 420, lineRule: LineRuleType.AUTO },
         })
       );
     } else {
-      const bgColor =
-        SPEAKER_BG_COLORS[item.speaker as Speaker] || "FFFFFF";
-      const borderColor =
-        SPEAKER_BORDER_COLORS[item.speaker as Speaker] || "000000";
-
-      elements.push(
-        new Table({
-          rows: [
-            new TableRow({
-              children: [
-                new TableCell({
-                  children: [
-                    new Paragraph({
-                      children: [
-                        new TextRun({
-                          text: `${item.speaker}:`,
-                          bold: true,
-                          size: 22,
-                        }),
-                      ],
-                      spacing: { after: 60 },
-                    }),
-                    new Paragraph({
-                      children: [new TextRun({ text: item.text, size: 22 })],
-                      spacing: { after: 0 },
-                    }),
-                  ],
-                  shading: { type: ShadingType.CLEAR, fill: bgColor },
-                  borders: {
-                    left: {
-                      style: BorderStyle.SINGLE,
-                      size: 24,
-                      color: borderColor,
-                    },
-                    top: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-                    bottom: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-                    right: { style: BorderStyle.NONE, size: 0, color: "FFFFFF" },
-                  },
-                  margins: {
-                    top: 120,
-                    bottom: 120,
-                    left: 140,
-                    right: 140,
-                  },
-                }),
-              ],
-            }),
-          ],
-          width: { size: 100, type: WidthType.PERCENTAGE },
-        })
-      );
+      out.push(speakerTurn(item, i));
+      out.push(spacer(160));
     }
+  });
 
-    elements.push(
-      new Paragraph({ text: "", spacing: { after: 100 } })
-    );
-  }
-
-  return elements;
+  return out;
 }
 
 // ─── Inline run types for the line-buffer approach ───────────────────────────
@@ -277,16 +405,15 @@ function flushLineBuffer(buffer: InlineRun[]): Paragraph | null {
 
       // Normalize remaining &nbsp; → regular space, then trim leading space
       const finalText = afterBullet.replace(/\u00a0/g, " ").trimStart();
-      if (finalText) runs.push(new TextRun({ text: finalText, size: 22 }));
+      if (finalText) runs.push(run(finalText));
     } else if (item.kind === "text") {
       // Subsequent text runs: normalize &nbsp; but keep all spacing
       const text = item.raw.replace(/\u00a0/g, " ");
-      if (text) runs.push(new TextRun({ text, size: 22 }));
+      if (text) runs.push(run(text));
     } else if (item.kind === "bold") {
-      if (item.text) runs.push(new TextRun({ text: item.text, bold: true, size: 22 }));
+      if (item.text) runs.push(run(item.text, { bold: true }));
     } else if (item.kind === "italic") {
-      if (item.text)
-        runs.push(new TextRun({ text: item.text, italics: true, size: 22 }));
+      if (item.text) runs.push(run(item.text, { italics: true }));
     }
   });
 
@@ -325,7 +452,7 @@ function flushLineBuffer(buffer: InlineRun[]): Paragraph | null {
  * Tables MUST be direct section children — never nested inside a Paragraph
  * (invalid OOXML that corrupts the file).
  */
-function buildSectionContent(html: string): (Paragraph | Table)[] {
+function buildSectionContent(html: string, accent: string = ACCENT.language): (Paragraph | Table)[] {
   const result: (Paragraph | Table)[] = [];
   const $ = cheerio.load(html);
   const nodes = (
@@ -398,26 +525,42 @@ function buildSectionContent(html: string): (Paragraph | Table)[] {
         if (rows.length === 0) break;
 
         const docRows: TableRow[] = [];
+        let bodyRowIndex = 0;
         rows.each((_, row) => {
           const cells = $(row).find("th, td");
           const isHeader = $(row).find("th").length > 0;
+          // Zebra-stripe even body rows, like the notes UI does
+          const zebra = !isHeader && bodyRowIndex % 2 === 1;
+          if (!isHeader) bodyRowIndex++;
+
           const docCells: TableCell[] = [];
           cells.each((_, cell) => {
             const cellText = $(cell).text().trim();
             docCells.push(
               new TableCell({
                 children: [
-                  new Paragraph({
-                    children: [
-                      new TextRun({ text: cellText, bold: isHeader, size: 22 }),
-                    ],
-                  }),
+                  para(
+                    [run(cellText, { bold: isHeader, color: isHeader ? "FFFFFF" : INK })],
+                    { spacing: { after: 0 } }
+                  ),
                 ],
+                ...(isHeader
+                  ? { shading: { fill: accent, type: ShadingType.CLEAR, color: "auto" } }
+                  : zebra
+                    ? { shading: { fill: ZEBRA, type: ShadingType.CLEAR, color: "auto" } }
+                    : {}),
+                margins: { top: 80, bottom: 80, left: 140, right: 140 },
+                borders: { top: THIN, bottom: THIN, left: THIN, right: THIN },
               })
             );
           });
           if (docCells.length > 0)
-            docRows.push(new TableRow({ children: docCells }));
+            docRows.push(
+              new TableRow({
+                children: docCells,
+                ...(isHeader ? { tableHeader: true, cantSplit: true } : {}),
+              })
+            );
         });
 
         if (docRows.length > 0) {
@@ -429,7 +572,7 @@ function buildSectionContent(html: string): (Paragraph | Table)[] {
               layout: TableLayoutType.AUTOFIT,
             })
           );
-          result.push(new Paragraph({ text: "" }));
+          result.push(spacer(160));
         }
         break;
       }
@@ -458,7 +601,7 @@ function buildSectionContent(html: string): (Paragraph | Table)[] {
             if (directText) {
               result.push(
                 new Paragraph({
-                  children: [new TextRun({ text: directText, size: 22 })],
+                  children: [run(directText)],
                   bullet: { level: Math.min(level, 8) },
                 })
               );
@@ -496,7 +639,7 @@ function buildSectionContent(html: string): (Paragraph | Table)[] {
             if (directText) {
               result.push(
                 new Paragraph({
-                  children: [new TextRun({ text: directText, size: 22 })],
+                  children: [run(directText)],
                   numbering: {
                     reference: ORDERED_NUMBERING_REF,
                     level: Math.min(level, 8),
@@ -534,7 +677,7 @@ function buildSectionContent(html: string): (Paragraph | Table)[] {
                   if (nestedText) {
                     result.push(
                       new Paragraph({
-                        children: [new TextRun({ text: nestedText, size: 22 })],
+                        children: [run(nestedText)],
                         bullet: { level: Math.min(ulLevel, 8) },
                       })
                     );
@@ -578,7 +721,7 @@ function buildSectionContent(html: string): (Paragraph | Table)[] {
         el.contents().each((_, child) => {
           if (child.type === "text") {
             const text = (child as DomText).data?.trim() || "";
-            if (text) children.push(new TextRun({ text, size: 22 }));
+            if (text) children.push(run(text));
           } else if (child.type === "tag") {
             const childTag = (
               child as DomElement
@@ -586,14 +729,14 @@ function buildSectionContent(html: string): (Paragraph | Table)[] {
             const text = $(child).text().trim();
             if (!text) return;
             if (childTag === "strong" || childTag === "b")
-              children.push(new TextRun({ text, bold: true, size: 22 }));
+              children.push(run(text, { bold: true }));
             else if (childTag === "em" || childTag === "i")
-              children.push(new TextRun({ text, italics: true, size: 22 }));
-            else children.push(new TextRun({ text, size: 22 }));
+              children.push(run(text, { italics: true }));
+            else children.push(run(text));
           }
         });
         if (children.length > 0)
-          result.push(new Paragraph({ children, spacing: { after: 120 } }));
+          result.push(para(children, { spacing: { after: 120 } }));
         else {
           const text = el.text().trim();
           if (text) result.push(textParagraph(text));
@@ -650,7 +793,12 @@ function htmlToRuns(
       const text = ((node as DomText).data ?? "").replace(/\u00a0/g, " ");
       if (text) {
         runs.push(
-          new TextRun({ text, size, color: opts.color, bold: bold || opts.bold, italics: italics || opts.italics })
+          run(text, {
+            size,
+            color: opts.color,
+            bold: bold || opts.bold,
+            italics: italics || opts.italics,
+          })
         );
       }
       return;
@@ -669,20 +817,9 @@ function htmlToRuns(
   return runs;
 }
 
-const NO_BORDER = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
-
-interface NotesTheme {
-  accent: string;
-  bg: string;
-  exampleBg: string;
-}
-
-const IDEAS_THEME: NotesTheme = { accent: "4F46E5", bg: "EEF2FF", exampleBg: "FFFFFF" };
-const STRATEGIES_THEME: NotesTheme = { accent: "DB2777", bg: "FDF2F8", exampleBg: "FFFFFF" };
-
 function buildVisualNotes(html: string, theme: NotesTheme): (Paragraph | Table)[] {
   const groups = parseNotesStructure(html);
-  if (!groups) return buildSectionContent(html);
+  if (!groups) return buildSectionContent(html, theme.accent);
 
   const out: (Paragraph | Table)[] = [];
   groups.forEach((group, gi) => {
@@ -692,7 +829,7 @@ function buildVisualNotes(html: string, theme: NotesTheme): (Paragraph | Table)[
       cellChildren.push(
         new Paragraph({
           children: [
-            new TextRun({ text: `${gi + 1}  `, bold: true, size: 28, color: theme.accent }),
+            run(`${gi + 1}  `, { bold: true, size: 28, color: theme.accent }),
             ...htmlToRuns(group.title, { size: 26, bold: true }),
           ],
           keepNext: true,
@@ -706,7 +843,10 @@ function buildVisualNotes(html: string, theme: NotesTheme): (Paragraph | Table)[
       if (item.kind === "example") {
         cellChildren.push(
           new Paragraph({
-            children: [new TextRun({ text: "“ ", size: 22, bold: true, color: theme.accent }), ...htmlToRuns(item.html, { size: 22, italics: false, bold: true })],
+            children: [
+              run("“ ", { bold: true, color: theme.accent }),
+              ...htmlToRuns(item.html, { bold: true }),
+            ],
             indent: { left: left + 240 },
             shading: { type: ShadingType.CLEAR, fill: theme.exampleBg },
             border: { left: { style: BorderStyle.SINGLE, size: 18, color: theme.accent, space: 6 } },
@@ -724,7 +864,7 @@ function buildVisualNotes(html: string, theme: NotesTheme): (Paragraph | Table)[
       } else if (item.kind === "bullet") {
         cellChildren.push(
           new Paragraph({
-            children: htmlToRuns(item.html, { size: 22 }),
+            children: htmlToRuns(item.html),
             bullet: { level: Math.min(item.level, 8) },
             spacing: { after: 80 },
           })
@@ -732,7 +872,7 @@ function buildVisualNotes(html: string, theme: NotesTheme): (Paragraph | Table)[
       } else {
         cellChildren.push(
           new Paragraph({
-            children: htmlToRuns(item.html, { size: 22 }),
+            children: htmlToRuns(item.html),
             indent: left ? { left } : undefined,
             spacing: { after: 100 },
           })
@@ -765,11 +905,13 @@ function buildVisualNotes(html: string, theme: NotesTheme): (Paragraph | Table)[
         width: { size: 100, type: WidthType.PERCENTAGE },
       })
     );
-    out.push(new Paragraph({ text: "", spacing: { after: 120 } }));
+    out.push(spacer(160));
   });
 
   return out;
 }
+
+// ─── Document assembly ───────────────────────────────────────────────────────
 
 export async function generateDocx(
   items: DialogueItem[],
@@ -800,7 +942,63 @@ export async function generateDocx(
       })
     : null;
 
+  const sessionTypeLabel =
+    sessionType === "response"
+      ? "Individual Response 個人回應"
+      : "Group Discussion 小組討論";
+  const generatedAt = new Date().toLocaleString("en-HK", {
+    timeZone: "Asia/Hong_Kong",
+  });
+
+  const front: (Paragraph | Table)[] = [
+    para([run("STUDY NOTES · 學習筆記", { bold: true, size: 18, color: ACCENT.ideas })], {
+      spacing: { after: 40 },
+    }),
+    para([run(title, { bold: true, size: 38 })], { spacing: { after: 60 } }),
+    para(
+      [
+        run(sessionTypeLabel, { size: 21, color: MUTED }),
+        run(`   |   Generated ${generatedAt}`, { size: 21, color: MUTED }),
+      ],
+      { spacing: { after: 80 } }
+    ),
+    new Paragraph({
+      spacing: { after: 160 },
+      border: { bottom: { style: BorderStyle.SINGLE, size: 18, color: INK, space: 6 } },
+      children: [],
+    }),
+    ...(taskText ? [taskCard(taskText), spacer(200)] : []),
+    ...(qrBuffer && accessCode
+      ? [listenQuickLink(qrBuffer, accessCode, appOrigin), spacer(120)]
+      : []),
+  ];
+
+  const pageBreak = new Paragraph({
+    children: [],
+    pageBreakBefore: true,
+    spacing: { after: 0 },
+  });
+
   const doc = new Document({
+    creator: "Mr.🆖 DiscussAI",
+    title: `${title} – Study Notes`,
+    styles: {
+      default: {
+        document: { run: { font: FONT, size: 22, color: INK } },
+        heading1: {
+          run: { font: FONT, size: 30, bold: true, color: INK },
+          paragraph: { spacing: { before: 240, after: 120 } },
+        },
+        heading2: {
+          run: { font: FONT, size: 26, bold: true, color: INK },
+          paragraph: { spacing: { before: 240, after: 120 } },
+        },
+        heading3: {
+          run: { font: FONT, size: 24, bold: true, color: INK },
+          paragraph: { spacing: { before: 200, after: 100 } },
+        },
+      },
+    },
     numbering: {
       config: [
         {
@@ -848,95 +1046,66 @@ export async function generateDocx(
     },
     sections: [
       {
-        children: [
-          new Paragraph({
-            text: title,
-            heading: HeadingLevel.TITLE,
-            alignment: AlignmentType.CENTER,
-          }),
-          new Paragraph({
+        properties: {
+          page: {
+            size: { width: PAGE_WIDTH, height: PAGE_HEIGHT },
+            margin: {
+              top: MARGIN,
+              bottom: MARGIN,
+              left: MARGIN,
+              right: MARGIN,
+              header: 500,
+              footer: 500,
+            },
+          },
+        },
+        headers: {
+          default: new Header({
             children: [
-              new TextRun({
-                text: `Generated by Mr.🆖 DiscussAI on ${new Date().toLocaleString("en-HK", { timeZone: "Asia/Hong_Kong" })}`,
-                size: 20,
-                color: "666666",
+              new Paragraph({
+                tabStops: [{ type: TabStopType.RIGHT, position: CONTENT_WIDTH }],
+                children: [
+                  run("Mr.🆖 DiscussAI", { size: 16, color: MUTED }),
+                  run("\tStudy Notes", { size: 16, color: MUTED }),
+                ],
               }),
             ],
-            alignment: AlignmentType.CENTER,
           }),
-          new Paragraph({ text: "" }),
-          ...(taskText
-            ? [
-                new Paragraph({
-                  text: "📌 Task 任務",
-                  heading: HeadingLevel.HEADING_1,
-                }),
-                new Paragraph({ text: "" }),
-                new Table({
-                  rows: [
-                    new TableRow({
-                      children: [
-                        new TableCell({
-                          children: taskText
-                            .split("\n")
-                            .map(
-                              (line) =>
-                                new Paragraph({
-                                  children: [new TextRun({ text: line || " ", size: 22 })],
-                                  spacing: { after: 60 },
-                                })
-                            ),
-                          borders: {
-                            top: { style: BorderStyle.SINGLE, size: 1, color: "999999" },
-                            bottom: { style: BorderStyle.SINGLE, size: 1, color: "999999" },
-                            left: { style: BorderStyle.SINGLE, size: 1, color: "999999" },
-                            right: { style: BorderStyle.SINGLE, size: 1, color: "999999" },
-                          },
-                          margins: {
-                            top: 100,
-                            bottom: 100,
-                            left: 140,
-                            right: 140,
-                          },
-                        }),
-                      ],
-                    }),
-                  ],
-                  width: { size: 100, type: WidthType.PERCENTAGE },
-                }),
-                new Paragraph({ text: "" }),
-              ]
-            : []),
-          new Paragraph({
-            children: [],
-            pageBreakBefore: true,
+        },
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun({
+                    children: ["Page ", PageNumber.CURRENT, " of ", PageNumber.TOTAL_PAGES],
+                    font: FONT,
+                    size: 16,
+                    color: MUTED,
+                  }),
+                ],
+              }),
+            ],
           }),
-          ...buildTranscriptParagraphs(items, qrBuffer, accessCode, sessionType),
-          new Paragraph({
-            children: [],
-            pageBreakBefore: true,
+        },
+        children: [
+          ...front,
+          pageBreak,
+          ...buildTranscript(items, sessionType),
+          pageBreak,
+          sectionHeading({
+            number: 2,
+            english: "Study Notes",
+            chinese: "學習筆記",
+            accent: ACCENT.ideas,
           }),
-          new Paragraph({
-            text: "📚 Study Notes 學習筆記",
-            heading: HeadingLevel.HEADING_1,
-          }),
-          new Paragraph({ text: "" }),
-          new Paragraph({
-            text: sessionType === "response" ? "💡 Ideas 內容要點" : "💡 Ideas 內容要點",
-            heading: HeadingLevel.HEADING_2,
-          }),
+          spacer(120),
+          subHeading("Ideas", "內容要點", ACCENT.ideas),
           ...buildVisualNotes(normalizedNotes.ideas, IDEAS_THEME),
-          new Paragraph({ text: "" }),
-          new Paragraph({
-            text: "📖 Language 語言學習",
-            heading: HeadingLevel.HEADING_2,
-          }),
-          ...buildSectionContent(normalizedNotes.language),
-          new Paragraph({ text: "" }),
-          new Paragraph({
-            text: sessionType === "response" ? "💬 Communication Strategies 溝通策略" : "💬 Communication Strategies 溝通策略",
-            heading: HeadingLevel.HEADING_2,
-          }),
+          subHeading("Language", "語言學習", ACCENT.language),
+          ...buildSectionContent(normalizedNotes.language, ACCENT.language),
+          subHeading("Communication Strategies", "溝通策略", ACCENT.strategies),
           ...buildVisualNotes(normalizedNotes.communication_strategies, STRATEGIES_THEME),
         ],
       },
