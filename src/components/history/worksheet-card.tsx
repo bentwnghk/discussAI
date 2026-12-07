@@ -284,7 +284,7 @@ export function WorksheetCard({
                   Opens a new page with the audio and the three games, without the transcript or study
                   notes. Your best scores are saved.
                   {noAudio ? " Listen & Fill is off: the audio of this version is no longer stored." : ""}
-                  {practiceCostText ? ` The tutor's hints and feedback cost ${practiceCostText}.` : ""}
+                  {practiceCostText ? ` The AI tutor's hints and feedback cost ${practiceCostText}.` : ""}
                 </p>
                 {existing.scores && Object.keys(existing.scores).length > 0 && (
                   <ul className="flex flex-wrap gap-2 text-xs">

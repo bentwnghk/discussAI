@@ -86,13 +86,13 @@ export function useCoach(sessionId: string, level: ContentLevel) {
           return {
             error:
               res.status === 402
-                ? "Not enough credits for the tutor. You can keep playing without it."
-                : data.error || "The tutor could not answer just now.",
+                ? "Not enough credits for the AI tutor. You can keep playing without it."
+                : data.error || "The AI tutor could not answer just now.",
           };
         }
         return { message: data.message, chinese: data.chinese };
       } catch {
-        return { error: "The tutor could not be reached." };
+        return { error: "The AI tutor could not be reached." };
       }
     },
     [sessionId, level, refreshBalance]
@@ -189,7 +189,7 @@ export function FeedbackCard({
       {coach.status === "loading" && (
         <p className="flex items-center gap-2 opacity-80">
           <Loader2 className="size-4 animate-spin" />
-          Your tutor is thinking…
+          Your AI tutor is thinking…
         </p>
       )}
       {coach.status === "ready" && (

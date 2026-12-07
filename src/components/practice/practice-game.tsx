@@ -263,7 +263,7 @@ export function PracticeGame({ data }: { data: PracticeData }) {
 
         <p className="text-center text-xs text-muted-foreground">
           Your best scores are saved. 
-          A tutor gives hints and explains every answer
+          An AI tutor gives hints and explains every answer
           {coach.cost === null
             ? "."
             : coach.cost === 0

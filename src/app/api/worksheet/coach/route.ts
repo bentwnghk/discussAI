@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
       await attributePracticeSpend(userId, saved.id, -cost).catch(() => {});
     }
     return NextResponse.json(
-      { error: "The tutor could not answer just now. Try again.", refunded: !!transactionId },
+      { error: "The AI tutor could not answer just now. Try again.", refunded: !!transactionId },
       { status: 500 }
     );
   }
