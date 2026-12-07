@@ -251,7 +251,7 @@ export function StudentDrawer({
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="text-sm font-semibold">Sessions</h3>
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                Practice tutor: {formatCredits(student.tutorCredits)} credits
+                AI tutor: {formatCredits(student.tutorCredits)} credits
                 {student.inProgress > 0 && <ResumeChip count={student.inProgress} />}
               </p>
             </div>
