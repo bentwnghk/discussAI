@@ -36,7 +36,7 @@ const DATA = (worksheet: Worksheet) => ({
   level: "original" as const,
   worksheet,
   items: ITEMS,
-  audioUrl: null,
+  audioUrl: "/api/audio/test.mp3" as string | null,
 });
 
 const runBodies: (PracticeRun | null)[] = [];
@@ -147,5 +147,13 @@ describe("leaving a game mid-way", () => {
     expect(hubXp).toBe(10);
     expect(xpBeforeLeaving).toBe(20);
     expect(savedXp()).toBe(xpBeforeLeaving);
+  });
+});
+
+describe("without audio", () => {
+  test("Listen & Fill is off, the other games stay open", () => {
+    render(<PracticeGame data={{ ...DATA(makeWorksheet()), audioUrl: null }} />);
+    expect((screen.getByRole("button", { name: /Listen & Fill/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /Sentence Builder/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

@@ -239,6 +239,7 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
                     sessionType={session.sessionType}
                     level={content.level}
                     worksheets={session.worksheets}
+                    noAudio={session.levelsWithoutAudio.includes(content.level)}
                     downloadBase={worksheetDownloadBase}
                     onGenerated={handleWorksheetGenerated}
                   />

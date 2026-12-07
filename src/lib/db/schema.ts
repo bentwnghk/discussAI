@@ -74,6 +74,8 @@ export const discussionSessions = pgTable("discussion_sessions", {
   adjustedVersions: jsonb("adjustedVersions"),
   worksheets: jsonb("worksheets"),
   accessCode: varchar("accessCode", { length: 8 }).unique(),
+  // The session this one was kept from on /listen; NULL for one generated here.
+  sourceSessionId: uuid("sourceSessionId"),
   charactersCount: integer("charactersCount").notNull().default(0),
   ttsCostHKD: real("ttsCostHKD").notNull().default(0),
   usedOwnApiKey: boolean("usedOwnApiKey").notNull().default(false),

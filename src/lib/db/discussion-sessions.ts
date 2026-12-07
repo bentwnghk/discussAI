@@ -3,6 +3,7 @@ import { discussionSessions, users } from "@/lib/db/schema";
 import { eq, and, desc, isNotNull, sql } from "drizzle-orm";
 import { getGenerationCost, getResponseCost } from "@/lib/db/credits";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
+import { levelsWithoutAudio } from "@/lib/audio-file";
 import type {
   AdjustedVersions,
   DialogueItem,
@@ -194,5 +195,6 @@ export async function getSessionDetail(
     audioExpiresAt: session.audioUrl
       ? new Date(session.createdAt.getTime() + AUDIO_TTL_MS).toISOString()
       : null,
+    levelsWithoutAudio: await levelsWithoutAudio(session),
   };
 }

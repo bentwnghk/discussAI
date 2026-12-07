@@ -195,6 +195,8 @@ export function PracticeGame({ data }: { data: PracticeData }) {
             const score = scores[game.id];
             const Icon = game.icon;
             const count = sizes[game.id];
+            // Listen & Fill needs the recording: without it the exercise is off.
+            const off = game.id === "blanks" && !data.audioUrl;
             const unit = game.id === "blanks" ? "turns" : game.id === "scramble" ? "sentences" : "pairs";
             return (
               <motion.li
@@ -205,9 +207,11 @@ export function PracticeGame({ data }: { data: PracticeData }) {
               >
                 <button
                   type="button"
+                  disabled={off}
                   onClick={() => setPlaying(game.id)}
                   className={cn(
                     "group flex h-full w-full flex-col items-start gap-3 rounded-3xl p-5 text-left ring-2 transition-transform outline-none hover:-translate-y-1 focus-visible:ring-4",
+                    off && "cursor-not-allowed opacity-60 hover:translate-y-0",
                     accent.soft,
                     accent.ring
                   )}
@@ -224,14 +228,18 @@ export function PracticeGame({ data }: { data: PracticeData }) {
                     <span className={cn("block text-lg font-extrabold", accent.text)}>
                       {EXERCISE_LABELS[game.id]}
                     </span>
-                    <span className="mt-1 block text-sm text-muted-foreground">{game.blurb}</span>
+                    <span className="mt-1 block text-sm text-muted-foreground">
+                      {off ? "Not available: the audio of this version is no longer stored" : game.blurb}
+                    </span>
                   </span>
                   <span className="mt-auto flex w-full flex-col gap-1 pt-2 text-xs font-semibold">
                     <span className="flex items-center justify-between">
                       <span className="text-muted-foreground">
                         {count} {unit} · {count * POINTS_PER_ITEM} pts
                       </span>
-                      {score && !runHasProgress(runs[game.id]) ? (
+                      {off ? (
+                        <span className="text-muted-foreground">Unavailable</span>
+                      ) : score && !runHasProgress(runs[game.id]) ? (
                         <span className="flex items-center gap-1">
                           <Stars count={score.stars ?? starsFor(score.percent)} size="size-4" />
                           {score.percent}%
@@ -240,7 +248,7 @@ export function PracticeGame({ data }: { data: PracticeData }) {
                         <span className={accent.text}>Play →</span>
                       )}
                     </span>
-                    {runHasProgress(runs[game.id]) && (
+                    {!off && runHasProgress(runs[game.id]) && (
                       <span className={cn("flex items-center gap-1", accent.text)}>
                         <Play className="size-3.5" />
                         Resume at {Math.min((runs[game.id]?.index ?? 0) + 1, count)} / {count}

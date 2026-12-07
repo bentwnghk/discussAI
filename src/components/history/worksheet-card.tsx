@@ -47,6 +47,8 @@ interface WorksheetCardProps {
   /** The version on screen: the worksheet belongs to it. */
   level: ContentLevel;
   worksheets: WorksheetSummaries;
+  /** This version's audio file is gone: Fill in the blanks cannot be played or printed. */
+  noAudio?: boolean;
   /** Download file name without the extension. */
   downloadBase: string;
   onGenerated: (info: {
@@ -60,6 +62,7 @@ export function WorksheetCard({
   sessionType,
   level,
   worksheets,
+  noAudio = false,
   downloadBase,
   onGenerated,
 }: WorksheetCardProps) {
@@ -105,6 +108,8 @@ export function WorksheetCard({
   const costText =
     cost === null ? null : cost === 0 ? "Free with your own API key" : `${cost} credits`;
 
+  const chosen = selected.filter((id) => !(id === "blanks" && noAudio));
+
   const toggle = (id: WorksheetExercise) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
@@ -141,13 +146,13 @@ export function WorksheetCard({
   }
 
   async function download(copy: "student" | "teacher") {
-    if (selected.length === 0 || downloading) return;
+    if (chosen.length === 0 || downloading) return;
     setDownloading(copy);
     try {
       const res = await fetch("/api/worksheet/docx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, level, exercises: selected, copy }),
+        body: JSON.stringify({ sessionId, level, exercises: chosen, copy }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -241,6 +246,7 @@ export function WorksheetCard({
                 <p className="text-xs text-muted-foreground">
                   Opens a new page with the audio and the three games, without the transcript or study
                   notes. Your best scores are saved.
+                  {noAudio ? " Listen & Fill is off: the audio of this version is no longer stored." : ""}
                   {practiceCostText ? ` The tutor's hints and feedback cost ${practiceCostText}.` : ""}
                 </p>
                 {existing.scores && Object.keys(existing.scores).length > 0 && (
@@ -268,17 +274,22 @@ export function WorksheetCard({
                   {EXERCISES.map((exercise) => (
                     <label
                       key={exercise.id}
-                      className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                      className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
                     >
                       <input
                         type="checkbox"
                         className="mt-1 size-4 accent-primary"
-                        checked={selected.includes(exercise.id)}
+                        checked={chosen.includes(exercise.id)}
+                        disabled={exercise.id === "blanks" && noAudio}
                         onChange={() => toggle(exercise.id)}
                       />
                       <span>
                         <span className="block text-sm font-semibold">{exercise.title}</span>
-                        <span className="block text-xs text-muted-foreground">{exercise.hint}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {exercise.id === "blanks" && noAudio
+                            ? "Not available: the audio of this version is no longer stored"
+                            : exercise.hint}
+                        </span>
                       </span>
                     </label>
                   ))}
@@ -286,7 +297,7 @@ export function WorksheetCard({
                 <div className="flex flex-wrap gap-2">
                   <Button
                     onClick={() => download("student")}
-                    disabled={selected.length === 0 || !!downloading || generating}
+                    disabled={chosen.length === 0 || !!downloading || generating}
                   >
                     {downloading === "student" ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -298,7 +309,7 @@ export function WorksheetCard({
                   <Button
                     variant="outline"
                     onClick={() => download("teacher")}
-                    disabled={selected.length === 0 || !!downloading || generating}
+                    disabled={chosen.length === 0 || !!downloading || generating}
                   >
                     {downloading === "teacher" ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -316,7 +327,7 @@ export function WorksheetCard({
                     Make a new one{costText ? ` (${costText})` : ""}
                   </Button>
                 </div>
-                {selected.length === 0 && (
+                {chosen.length === 0 && (
                   <p className="text-xs text-destructive">Choose at least one exercise.</p>
                 )}
                 <p className="text-xs text-muted-foreground" suppressHydrationWarning>

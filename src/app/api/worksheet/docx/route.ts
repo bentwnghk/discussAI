@@ -5,7 +5,9 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
 import { generateWorksheetDocx } from "@/lib/export/worksheet-docx";
+import { audioFileAvailable } from "@/lib/audio-file";
 import { resolveVersion, resolveWorksheet } from "@/lib/worksheet/version";
+import type { AdjustedVersions } from "@/types";
 
 const requestSchema = z.object({
   sessionId: z.uuid(),
@@ -41,6 +43,19 @@ export async function POST(req: NextRequest) {
     const worksheet = resolveWorksheet(saved, level);
     if (!version || !worksheet) {
       return NextResponse.json({ error: "Generate the worksheet first." }, { status: 404 });
+    }
+
+    if (exercises.includes("blanks")) {
+      const audioUrl =
+        level === "original"
+          ? saved.audioUrl
+          : ((saved.adjustedVersions as AdjustedVersions | null)?.[level]?.audioUrl ?? null);
+      if (!(await audioFileAvailable(audioUrl))) {
+        return NextResponse.json(
+          { error: "This version has no audio left, so Fill in the blanks cannot be included." },
+          { status: 409 }
+        );
+      }
     }
 
     const host = req.headers.get("host");

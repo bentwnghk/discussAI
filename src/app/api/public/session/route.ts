@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
+import { audioFileAvailable } from "@/lib/audio-file";
 import type { AdjustedVersions, AdjustLevel } from "@/types";
 
 export async function GET(req: NextRequest) {
@@ -40,21 +41,26 @@ export async function GET(req: NextRequest) {
     const audioExpiresAt = new Date(
       new Date(result.createdAt).getTime() + AUDIO_TTL_MS
     ).toISOString();
-    const isExpired = Date.now() > new Date(audioExpiresAt).getTime();
+    const isExpired =
+      Date.now() > new Date(audioExpiresAt).getTime() ||
+      !(await audioFileAvailable(result.audioUrl));
 
-    const versions = (["simpler", "advanced"] as AdjustLevel[]).flatMap((level) => {
-      const v = adjusted[level];
-      if (!v?.audioUrl) return [];
-      const expired = Date.now() > new Date(v.createdAt).getTime() + AUDIO_TTL_MS;
-      return [
-        {
-          level,
-          transcript: v.transcript,
-          learningNotes: v.learningNotes,
-          audioExpired: expired,
-        },
-      ];
-    });
+    const versions = await Promise.all(
+      (["simpler", "advanced"] as AdjustLevel[]).flatMap((level) => {
+        const v = adjusted[level];
+        if (!v?.audioUrl) return [];
+        return [
+          (async () => ({
+            level,
+            transcript: v.transcript,
+            learningNotes: v.learningNotes,
+            audioExpired:
+              Date.now() > new Date(v.createdAt).getTime() + AUDIO_TTL_MS ||
+              !(await audioFileAvailable(v.audioUrl)),
+          }))(),
+        ];
+      })
+    );
 
     return NextResponse.json({
       title: result.title,

@@ -1,6 +1,9 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { signIn, useSession } from "next-auth/react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,7 +15,7 @@ import type {
   DialogueItem,
   LearningNotes as LearningNotesType,
 } from "@/types";
-import { Headphones, AlertCircle } from "lucide-react";
+import { Headphones, AlertCircle, BookmarkPlus, Loader2 } from "lucide-react";
 
 interface SessionData {
   title: string;
@@ -42,6 +45,10 @@ type SessionResult =
   | { ok: false; error: string };
 
 export default function ListenPage() {
+  const router = useRouter();
+  const { data: authSession } = useSession();
+  const signedIn = Boolean(authSession?.user);
+  const [keeping, setKeeping] = useState(false);
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +75,54 @@ export default function ListenPage() {
     }
   }, []);
 
+  // Copies the session into the signed-in user's history and opens it there.
+  const keepSession = useCallback(
+    async (keepCode: string) => {
+      setKeeping(true);
+      try {
+        const res = await fetch("/api/history/keep", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: keepCode }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { id?: string; status?: string; error?: string };
+        if (!res.ok || !data.id) {
+          toast.error(data.error || "Failed to keep this session.");
+          setKeeping(false);
+          return;
+        }
+        toast.success(
+          data.status === "kept"
+            ? "Saved to your history."
+            : data.status === "own"
+              ? "This session is already yours."
+              : "You have already kept this session."
+        );
+        router.push(`/history/${data.id}`);
+      } catch {
+        toast.error("Failed to keep this session.");
+        setKeeping(false);
+      }
+    },
+    [router]
+  );
+
+  // A copy of a session with no audio left would have nothing to play or practise on.
+  const hasAudio = session
+    ? !session.audioExpired || session.adjustedVersions.some((v) => !v.audioExpired)
+    : false;
+
+  const handleKeep = () => {
+    if (!submittedCode || !hasAudio) return;
+    if (signedIn) {
+      void keepSession(submittedCode);
+      return;
+    }
+    // Back here after signing in; `keep=1` makes the page save the session on arrival.
+    const callbackUrl = `/listen?code=${encodeURIComponent(submittedCode)}&keep=1`;
+    void signIn("google", { callbackUrl });
+  };
+
   const applyResult = useCallback((result: SessionResult | null) => {
     setLoading(false);
     if (!result) return;
@@ -87,16 +142,28 @@ export default function ListenPage() {
 
   // Pre-fill and auto-load when arriving with ?code=XXXX (e.g. from a QR code).
   useEffect(() => {
-    const urlCode = new URLSearchParams(window.location.search).get("code");
+    const params = new URLSearchParams(window.location.search);
+    const urlCode = params.get("code");
     if (!urlCode?.trim()) return;
+    const keepOnArrival = params.get("keep") === "1";
     let cancelled = false;
     void loadSession(urlCode).then((result) => {
-      if (!cancelled) applyResult(result);
+      if (cancelled) return;
+      applyResult(result);
+      if (!keepOnArrival) return;
+      // One attempt only: a failed save must not run again on the next visit.
+      window.history.replaceState(null, "", `/listen?code=${encodeURIComponent(urlCode.trim().toUpperCase())}`);
+      if (result?.ok && signedIn) {
+        const gone =
+          result.data.audioExpired && result.data.adjustedVersions.every((v) => v.audioExpired);
+        if (gone) toast.error("This session has no audio left, so it can no longer be kept.");
+        else void keepSession(result.code);
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [loadSession, applyResult]);
+  }, [loadSession, applyResult, keepSession, signedIn]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -195,6 +262,15 @@ export default function ListenPage() {
                   </div>
                 )}
                 {expired && <p className="text-muted-foreground">Audio has expired.</p>}
+                <Button type="button" className="w-full" onClick={handleKeep} disabled={keeping || !hasAudio}>
+                  {keeping ? <Loader2 className="size-4 animate-spin" /> : <BookmarkPlus className="size-4" />}
+                  {signedIn ? "Keep as mine" : "Sign in to keep as mine"}
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  {hasAudio
+                    ? "Adds a copy to your history, with the worksheet and online practice."
+                    : "This session has no audio left, so it can no longer be kept."}
+                </p>
               </CardContent>
             </Card>
 

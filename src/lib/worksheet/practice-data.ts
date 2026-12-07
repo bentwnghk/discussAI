@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
+import { audioFileAvailable } from "@/lib/audio-file";
 import { resolveVersion, resolveWorksheet } from "@/lib/worksheet/version";
 import type { AdjustedVersions, ContentLevel, DialogueItem, SessionType, Worksheet } from "@/types";
 
@@ -15,6 +16,7 @@ export interface PracticeData {
   worksheet: Worksheet;
   /** Only the speakers and the text of the turns the blanks are cut from. */
   items: DialogueItem[];
+  /** Null when this version's audio file is gone. */
   audioUrl: string | null;
 }
 
@@ -34,10 +36,12 @@ export async function getPracticeData(
   const worksheet = resolveWorksheet(saved, level);
   if (!version || !worksheet) return null;
 
-  const audioUrl =
+  const storedAudioUrl =
     level === "original"
       ? saved.audioUrl
       : ((saved.adjustedVersions as AdjustedVersions | null)?.[level]?.audioUrl ?? null);
+  // Null once the file is gone, which is what turns Listen & Fill off.
+  const audioUrl = (await audioFileAvailable(storedAudioUrl)) ? storedAudioUrl : null;
 
   return {
     sessionId: saved.id,

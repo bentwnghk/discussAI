@@ -268,6 +268,8 @@ export interface SessionDetail extends SessionSummary {
   /** generationCost plus every level adjustment, listen-aloud click and practice tutor call. */
   totalCreditsUsed: number;
   audioExpiresAt: string | null;
+  /** Versions whose audio file is gone: Listen & Fill has nothing to play for them. */
+  levelsWithoutAudio: ContentLevel[];
 }
 
 export interface GenerateRequest {
