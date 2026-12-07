@@ -21,6 +21,7 @@ import { EXERCISE_LABELS, rankFor, starsFor } from "@/lib/worksheet/practice";
 import { REPORT_EXERCISES } from "@/lib/worksheet/report";
 import {
   formatHkt,
+  formatHktDay,
   lastActivity,
   type StudentStats,
 } from "@/lib/worksheet/report-stats";
@@ -110,11 +111,6 @@ function Stat({
       )}
     </div>
   );
-}
-
-/** A date as `6 Dec 2026`, without the time. */
-function dayOf(iso: string): string {
-  return formatHkt(iso).replace(/,.*$/, "");
 }
 
 /** Something to pick up again, as a chip. */
@@ -227,7 +223,7 @@ export function StudentDrawer({
             <Stat
               label="Last practised"
               compact
-              value={student.lastPlayedAt ? dayOf(student.lastPlayedAt) : "—"}
+              value={student.lastPlayedAt ? formatHktDay(student.lastPlayedAt) : "—"}
             />
           </div>
 
@@ -410,7 +406,7 @@ export function SessionDrawer({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <LevelBadge level={worksheet.level} />
                   <span className="text-xs text-muted-foreground">
-                    Worksheet made {dayOf(worksheet.createdAt)}
+                    Worksheet made {formatHktDay(worksheet.createdAt)}
                   </span>
                 </div>
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">

@@ -12,6 +12,7 @@ import {
   filterWorksheets,
   formatCsvDate,
   formatHkt,
+  formatHktDay,
   formatHktTime,
   granularitiesFor,
   hktDay,
@@ -109,6 +110,11 @@ describe("Hong Kong days", () => {
     expect(formatHkt("nope")).toBe("—");
     expect(formatHktTime("2026-12-06T08:05:00.000Z")).toBe("04:05 pm");
     expect(formatHktTime("nope")).toBe("");
+  });
+
+  test("a day alone is shown without the time, whatever the browser puts between them", () => {
+    expect(formatHktDay("2026-12-06T08:05:00.000Z")).toBe("6 Dec 2026");
+    expect(formatHktDay("nope")).toBe("—");
   });
 
   test("a date for a spreadsheet has no comma in it, and midnight is not the 24th hour", () => {

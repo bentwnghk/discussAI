@@ -41,6 +41,14 @@ const utcFullDay = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   year: "numeric",
 });
+// For the range labels: `6 Dec 2026` without the weekday, asked for directly
+// because stripping it off `utcFullDay` relies on the comma Safari leaves out.
+const utcDayLabel = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 const utcMonth = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "short", year: "numeric" });
 
 /** The Hong Kong calendar day of an instant, as `YYYY-MM-DD`; "" when it is not a date. */
@@ -62,6 +70,23 @@ export function formatHkt(iso: string): string {
 export function formatHktTime(iso: string): string {
   const time = Date.parse(iso);
   return Number.isNaN(time) ? "" : timeFormatter.format(time);
+}
+
+const dayLabelFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: TIME_ZONE,
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+/**
+ * `6 Dec 2026` in Hong Kong time, without the time of day; "—" when it is not
+ * a date. Formatted directly: cutting the time off `formatHkt` relies on the
+ * browser gluing date and time with a comma, which Safari does not do.
+ */
+export function formatHktDay(iso: string): string {
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? "—" : dayLabelFormatter.format(time);
 }
 
 const csvDateFormatter = new Intl.DateTimeFormat("en-GB", {
@@ -99,7 +124,7 @@ export function shiftDay(day: string, days: number): string {
 /** A `YYYY-MM-DD` day as `6 Dec 2026`; anything else is shown as it is. */
 function formatDay(day: string): string {
   const time = Date.parse(`${day}T00:00:00Z`);
-  return Number.isNaN(time) ? day : utcFullDay.format(time).replace(/^\w+, /, "");
+  return Number.isNaN(time) ? day : utcDayLabel.format(time);
 }
 
 /* Scores -------------------------------------------------------------------- */
