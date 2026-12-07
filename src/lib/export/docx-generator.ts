@@ -87,7 +87,14 @@ const STRATEGIES_THEME: NotesTheme = { accent: ACCENT.strategies, bg: "FDF2F8", 
 
 function run(
   text: string,
-  opts: { bold?: boolean; italics?: boolean; size?: number; color?: string } = {}
+  opts: {
+    bold?: boolean;
+    italics?: boolean;
+    size?: number;
+    color?: string;
+    /** Background fill painted behind this run (shows through glyph counters). */
+    shadingFill?: string;
+  } = {}
 ) {
   return new TextRun({
     text,
@@ -96,6 +103,9 @@ function run(
     bold: opts.bold,
     italics: opts.italics,
     color: opts.color ?? INK,
+    shading: opts.shadingFill
+      ? { type: ShadingType.CLEAR, fill: opts.shadingFill }
+      : undefined,
   });
 }
 
@@ -221,7 +231,7 @@ function taskCard(taskText: string): Table {
     taskText
       .split("\n")
       .map((line) =>
-        para([run(line || " ", { size: 22 })], { spacing: { after: 70 } })
+        para([run(line || " ", { size: 19 })], { spacing: { after: 60 } })
       )
   );
 }
@@ -313,7 +323,9 @@ function circledNumber(n: number): string {
 }
 
 /** One speaker turn: shaded card with a coloured left bar; the turn number
- * opens the speaker line as a filled circle in the speaker's accent colour. */
+ * opens the speaker line as a uniformly black filled circle whose knocked-out
+ * number shows white (a white strip painted behind the glyph) for clear
+ * monochrome printing. */
 function speakerTurn(item: DialogueItem, index: number): Table {
   const bg = SPEAKER_BG_COLORS[item.speaker] ?? "FFFFFF";
   const borderColor = SPEAKER_BORDER_COLORS[item.speaker] ?? "000000";
@@ -326,8 +338,12 @@ function speakerTurn(item: DialogueItem, index: number): Table {
             children: [
               para(
                 [
-                  run(`${circledNumber(index + 1)} `, { bold: true, color: borderColor }),
-                  run(`${item.speaker}:`, { bold: true }),
+                  run(circledNumber(index + 1), {
+                    bold: true,
+                    color: "000000",
+                    shadingFill: "FFFFFF",
+                  }),
+                  run(` ${item.speaker}:`, { bold: true }),
                 ],
                 { spacing: { after: 60 } }
               ),

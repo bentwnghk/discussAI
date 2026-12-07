@@ -77,11 +77,13 @@ describe("generateDocx", () => {
     expect(document).toContain("Language");
     expect(document).toContain("Communication Strategies");
 
-    // Transcript turns label every speaker, the turn number as a filled circle
+    // Transcript turns label every speaker; the turn number is a uniformly
+    // black filled circle whose knocked-out number shows white
     for (const speaker of ["Candidate A", "Candidate B", "Candidate C", "Candidate D"]) {
       expect(document).toContain(speaker);
     }
-    expect(document).toContain("\u2776 "); // ❶ — filled-circle turn number
+    expect(document).toContain("\u2776"); // ❶ — filled-circle turn number
+    expect(document).toContain('w:color w:val="000000"'); // circle prints pure black
 
     // Front page: the worksheet's Name / Class / No. / Date fill-in line
     expect(document).toContain("Name: ");
@@ -89,6 +91,10 @@ describe("generateDocx", () => {
     expect(document).toContain("  No.: ");
     expect(document).toContain("  Date: ");
     expect(document).toContain('w:leader="underscore"');
+
+    // Task card body text is set smaller than the body size to save space
+    const taskIdx = document.indexOf("Task 任務");
+    expect(document.slice(taskIdx, taskIdx + 4000)).toContain('w:sz w:val="19"');
 
     // Study notes content renders
     expect(document).toContain("Broadens horizons");
