@@ -345,7 +345,7 @@ function speakerTurn(item: DialogueItem, index: number): Table {
                   }),
                   run(` ${item.speaker}:`, { bold: true }),
                 ],
-                { spacing: { after: 60 } }
+                { spacing: { after: 60, line: 420, lineRule: LineRuleType.AUTO } }
               ),
               para([run(item.text)], {
                 spacing: { after: 0, line: 420, lineRule: LineRuleType.AUTO },
