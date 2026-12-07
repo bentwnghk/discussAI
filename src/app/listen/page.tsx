@@ -19,6 +19,7 @@ import { Headphones, AlertCircle, BookmarkPlus, Loader2 } from "lucide-react";
 
 interface SessionData {
   title: string;
+  inputText: string | null;
   transcript: DialogueItem[];
   learningNotes: LearningNotesType;
   audioUrl: string | null;
@@ -279,6 +280,7 @@ export default function ListenPage() {
             <Suspense fallback={null}>
               <SessionTabs
                 urlSync
+                taskText={session.inputText}
                 content={
                   learningNotes ? { level, items: transcript, learningNotes } : null
                 }

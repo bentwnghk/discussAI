@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
       .select({
         id: discussionSessions.id,
         title: discussionSessions.title,
+        inputText: discussionSessions.inputText,
         transcript: discussionSessions.transcript,
         learningNotes: discussionSessions.learningNotes,
         audioUrl: discussionSessions.audioUrl,
@@ -64,6 +65,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       title: result.title,
+      inputText: result.inputText,
       transcript: result.transcript,
       learningNotes: result.learningNotes,
       audioUrl: result.audioUrl,
