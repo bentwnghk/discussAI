@@ -129,16 +129,19 @@ export function SessionTabs({
   return (
     <Tabs value={value} onValueChange={(next) => select(String(next))} className="gap-4">
       <div className={cn("sticky z-30 -mx-4 border-b px-4 py-2 backdrop-blur", stickyClassName)}>
+        {/* overflow-y-hidden stops the row wiggling vertically on mobile; the
+            decorative ::after on each tab is removed because it sticks out
+            below the pills and would still create vertical overflow. */}
         <TabsList
           aria-label="Session sections"
-          className="h-auto w-full justify-start gap-1.5 overflow-x-auto bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="h-auto w-full justify-start gap-1.5 overflow-x-auto overflow-y-hidden bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {available.map(({ id, icon: Icon, label, zh, active }) => (
             <TabsTrigger
               key={id}
               value={id}
               className={cn(
-                "h-auto flex-none shrink-0 gap-1.5 rounded-full border-border bg-muted px-3.5 py-2 text-sm",
+                "h-auto flex-none shrink-0 gap-1.5 rounded-full border-border bg-muted px-3.5 py-2 text-sm [&:after]:content-none",
                 active
               )}
             >
