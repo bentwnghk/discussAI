@@ -190,7 +190,7 @@ function NotesBody({ html, variant }: { html: string; variant: Variant }) {
   if (!groups) {
     return (
       <div
-        className="prose prose-sm max-w-none dark:prose-invert"
+        className="prose prose-sm max-w-none overflow-x-auto dark:prose-invert"
         dangerouslySetInnerHTML={{ __html: html }}
       />
     );
@@ -222,9 +222,12 @@ function LanguageTable({ html }: { html: string }) {
   };
 
   return (
+    // overflow-x-auto: the table's own layout never shrinks below its columns'
+    // minimum width, so on a narrow screen it scrolls here rather than pushing
+    // the whole page (or the dialog it sits in) sideways.
     <div
       onClick={handleClick}
-      className="prose prose-sm max-w-none dark:prose-invert [&_table]:w-full [&_table]:border-collapse [&_th]:bg-indigo-600 [&_th]:text-white [&_th]:px-3 [&_th]:py-2 [&_td]:border [&_td]:border-gray-200 [&_td]:px-3 [&_td]:py-2 [&_tr:nth-child(even)]:bg-gray-50"
+      className="prose prose-sm max-w-none overflow-x-auto dark:prose-invert [&_table]:w-full [&_table]:border-collapse [&_th]:bg-indigo-600 [&_th]:text-white [&_th]:px-3 [&_th]:py-2 [&_td]:border [&_td]:border-gray-200 [&_td]:px-3 [&_td]:py-2 [&_tr:nth-child(even)]:bg-gray-50"
       dangerouslySetInnerHTML={{ __html: markup }}
     />
   );

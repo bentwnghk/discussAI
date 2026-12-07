@@ -936,7 +936,12 @@ export default function AdminDashboardPage() {
           if (!open) closeDetail();
         }}
       >
-        <DialogContent className="sm:max-w-3xl md:max-w-4xl lg:max-w-5xl max-h-[90vh] overflow-y-auto">
+        {/* The popup is a grid whose items default to min-width:auto, so a child
+            whose content cannot shrink (the study-notes tables) would expand the
+            grid track past the screen on a phone in portrait. min-w-0 on every
+            child lets the dialog stay at its capped width; the tables scroll
+            inside their cards instead (see learning-notes.tsx). */}
+        <DialogContent className="[&>*]:min-w-0 sm:max-w-3xl md:max-w-4xl lg:max-w-5xl max-h-[90vh] overflow-y-auto">
           {detailLoading ? (
             <div className="flex items-center justify-center py-12">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
