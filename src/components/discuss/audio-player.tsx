@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Clock, Download, KeyRound } from "lucide-react";
+import { Clock, Download, Headphones, KeyRound } from "lucide-react";
 
 interface AudioPlayerProps {
   src: string | null;
@@ -71,7 +71,9 @@ export function AudioPlayer({
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle>🎧 Audio 錄音</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <Headphones className="h-5 w-5" aria-hidden /> Audio 錄音
+          </CardTitle>
           <div className="flex items-center gap-2">
             {expiryLabel && (
               <span className="flex items-center gap-1 text-xs text-muted-foreground">

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo } from "react";
-import { Lightbulb, MessageCircle, Quote, Volume2 } from "lucide-react";
+import { BookOpen, Lightbulb, MessageCircle, Quote, Volume2 } from "lucide-react";
 
 import { toast } from "sonner";
 
@@ -269,7 +269,9 @@ export function LearningNotes({
       {show("language") && (
       <Card>
         <CardHeader>
-          <CardTitle className="text-purple-600">📖 Language 語言學習</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-purple-600 dark:text-purple-400">
+            <BookOpen className="h-5 w-5" aria-hidden /> Language 語言學習
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <LanguageTable html={normalized.language} />

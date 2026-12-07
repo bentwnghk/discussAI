@@ -23,6 +23,8 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sparkles,
+  Speech,
+  Sprout,
   Target,
   Upload,
   User,
@@ -88,10 +90,10 @@ function costLabel(cost: number, noun: string) {
 /* ------------------------------------------------------------------ */
 
 const FLOW = [
-  { icon: "🌱", label: "Think it through" },
-  { icon: "🗣️", label: "Hear it discussed" },
-  { icon: "🎚️", label: "Pick your level" },
-  { icon: "📱", label: "Listen anywhere" },
+  { icon: Sprout, label: "Think it through" },
+  { icon: Speech, label: "Hear it discussed" },
+  { icon: SlidersHorizontal, label: "Pick your level" },
+  { icon: Smartphone, label: "Listen anywhere" },
 ];
 
 function Hero({
@@ -153,7 +155,7 @@ function Hero({
           {FLOW.map((step, idx) => (
             <Fragment key={step.label}>
               <div className="flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 py-2 text-sm text-white/85 backdrop-blur-sm">
-                <span aria-hidden="true">{step.icon}</span>
+                <step.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {step.label}
               </div>
               {/* Arrows only where the ribbon fits on one line. */}

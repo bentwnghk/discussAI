@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { FileText } from "lucide-react";
 import type { DialogueItem } from "@/types";
 import { SPEAKER_COLORS } from "@/types";
 
@@ -15,7 +16,9 @@ export function TranscriptDisplay({ items }: TranscriptDisplayProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>📄 Transcript 逐字稿</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <FileText className="h-5 w-5" aria-hidden /> Transcript 逐字稿
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <ScrollArea className={isSingleSpeaker ? undefined : "h-[400px] rounded-md"}>

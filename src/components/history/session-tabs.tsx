@@ -157,7 +157,9 @@ export function SessionTabs({
         <TabsContent value="task" keepMounted>
           <Card>
             <CardHeader>
-              <CardTitle>📌 Task 任務</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <Pin className="h-5 w-5" aria-hidden /> Task 任務
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="max-h-[60vh] overflow-y-auto rounded-md bg-muted p-4">

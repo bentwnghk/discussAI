@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { motion } from "motion/react";
-import { ArrowRight, Download, KeyRound, Lightbulb, Play, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, Download, Headphones, KeyRound, Lightbulb, Play, Sparkles, Sprout, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cardVariants } from "@/components/landing/landing-primitives";
 
@@ -13,13 +13,13 @@ import { cardVariants } from "@/components/landing/landing-primitives";
 
 const MODES = [
   {
-    icon: "🌱",
+    icon: Sprout,
     title: "Guided mode",
     desc: "Share your own ideas first, then AI helps you grow them",
     active: true,
   },
   {
-    icon: "⚡",
+    icon: Zap,
     title: "Quick mode",
     desc: "AI writes it all for you right away",
     active: false,
@@ -42,8 +42,8 @@ export function ModeToggleMock() {
                 : "bg-background"
             )}
           >
-            <div className="font-medium">
-              <span className="mr-1.5">{mode.icon}</span>
+            <div className="flex items-center gap-1.5 font-medium">
+              <mode.icon className="h-4 w-4 shrink-0" aria-hidden />
               {mode.title}
             </div>
             <div className="mt-0.5 text-xs text-muted-foreground">{mode.desc}</div>
@@ -264,7 +264,9 @@ function AudioCardMock() {
   return (
     <div className="rounded-2xl border bg-card shadow-sm">
       <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-        <p className="font-semibold">🎧 Audio 錄音</p>
+        <p className="flex items-center gap-1.5 font-semibold">
+          <Headphones className="h-4 w-4 shrink-0" aria-hidden /> Audio 錄音
+        </p>
         <span className="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs">
           <Download className="h-3 w-3" />
           Download
@@ -316,8 +318,8 @@ function PhoneMock() {
     <div className="mx-auto w-full max-w-[270px] rounded-[2rem] border-4 border-slate-800 bg-white shadow-xl dark:border-slate-600 dark:bg-slate-950">
       <div className="mx-auto mt-2 h-1.5 w-16 rounded-full bg-slate-800 dark:bg-slate-600" />
       <div className="space-y-3 p-4 pt-3">
-        <p className="text-center text-sm font-bold text-slate-900 dark:text-slate-50">
-          🎧 Listen to Discussion
+        <p className="flex items-center justify-center gap-1.5 text-center text-sm font-bold text-slate-900 dark:text-slate-50">
+          <Headphones className="h-4 w-4 shrink-0" aria-hidden /> Listen to Discussion
         </p>
         <div className="flex gap-2">
           <span className="flex-1 rounded-md border bg-white px-2 py-1.5 text-center font-mono text-xs font-bold tracking-widest text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50">
@@ -364,8 +366,8 @@ function PhoneMock() {
             To begin with, I think a ban would help us concentrate in lessons…
           </p>
         </div>
-        <div className="rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 p-3 text-center text-xs font-bold text-white">
-          📚 Study Notes 學習筆記
+        <div className="flex items-center justify-center gap-1.5 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 p-3 text-center text-xs font-bold text-white">
+          <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden /> Study Notes 學習筆記
         </div>
       </div>
       <div className="mx-auto mb-2 mt-1 h-1 w-24 rounded-full bg-slate-800 dark:bg-slate-600" />
