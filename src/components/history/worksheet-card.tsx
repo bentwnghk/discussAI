@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ClipboardList, Download, Gamepad2, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Stars } from "@/components/practice/practice-ui";
 import { useCredits } from "@/hooks/use-credits";
 import { cn, formatCredits } from "@/lib/utils";
@@ -49,6 +50,10 @@ interface WorksheetCardProps {
   worksheets: WorksheetSummaries;
   /** This version's audio file is gone: Fill in the blanks cannot be played or printed. */
   noAudio?: boolean;
+  /** Shown to the owner: students who kept this session need this code for the teacher copy. */
+  answersCode?: string | null;
+  /** This session is a kept copy: the teacher copy needs the answers code from its owner. */
+  needsAnswersCode?: boolean;
   /** Download file name without the extension. */
   downloadBase: string;
   onGenerated: (info: {
@@ -63,6 +68,8 @@ export function WorksheetCard({
   level,
   worksheets,
   noAudio = false,
+  answersCode = null,
+  needsAnswersCode = false,
   downloadBase,
   onGenerated,
 }: WorksheetCardProps) {
@@ -73,6 +80,19 @@ export function WorksheetCard({
   const [generating, setGenerating] = useState(false);
   const [mode, setMode] = useState<"word" | "online">("online");
   const [downloading, setDownloading] = useState<"student" | "teacher" | null>(null);
+  const [answersCodeInput, setAnswersCodeInput] = useState("");
+  const [answersCodeError, setAnswersCodeError] = useState<string | null>(null);
+
+  // The code the teacher gave is remembered per session, so it is typed once per browser session.
+  useEffect(() => {
+    if (!needsAnswersCode) return;
+    const loadRemembered = async () => {
+      setAnswersCodeInput(
+        window.sessionStorage.getItem(`mrng-answers-code:${sessionId}`) ?? ""
+      );
+    };
+    void loadRemembered();
+  }, [needsAnswersCode, sessionId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -147,16 +167,31 @@ export function WorksheetCard({
 
   async function download(copy: "student" | "teacher") {
     if (chosen.length === 0 || downloading) return;
+    if (copy === "teacher" && needsAnswersCode && !answersCodeInput.trim()) return;
     setDownloading(copy);
+    if (copy === "teacher") setAnswersCodeError(null);
     try {
       const res = await fetch("/api/worksheet/docx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, level, exercises: chosen, copy }),
+        body: JSON.stringify({
+          sessionId,
+          level,
+          exercises: chosen,
+          copy,
+          ...(needsAnswersCode ? { answersCode: answersCodeInput.trim() } : {}),
+        }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        if (copy === "teacher" && res.status === 403) {
+          setAnswersCodeError(err.error || "That answers code is not right.");
+          return;
+        }
         throw new Error(err.error || "Failed to download the worksheet.");
+      }
+      if (needsAnswersCode) {
+        window.sessionStorage.setItem(`mrng-answers-code:${sessionId}`, answersCodeInput.trim());
       }
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
@@ -294,6 +329,24 @@ export function WorksheetCard({
                     </label>
                   ))}
                 </fieldset>
+                {needsAnswersCode && (
+                  <div className="space-y-1">
+                    <Input
+                      value={answersCodeInput}
+                      onChange={(e) => {
+                        setAnswersCodeInput(e.target.value.toUpperCase());
+                        setAnswersCodeError(null);
+                      }}
+                      placeholder="Answers code from your teacher"
+                      aria-label="Answers code from your teacher"
+                      className="max-w-48 font-mono tracking-widest uppercase"
+                      maxLength={6}
+                    />
+                    {answersCodeError && (
+                      <p className="text-xs text-destructive">{answersCodeError}</p>
+                    )}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <Button
                     onClick={() => download("student")}
@@ -309,7 +362,12 @@ export function WorksheetCard({
                   <Button
                     variant="outline"
                     onClick={() => download("teacher")}
-                    disabled={chosen.length === 0 || !!downloading || generating}
+                    disabled={
+                      chosen.length === 0 ||
+                      !!downloading ||
+                      generating ||
+                      (needsAnswersCode && !answersCodeInput.trim())
+                    }
                   >
                     {downloading === "teacher" ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -329,6 +387,13 @@ export function WorksheetCard({
                 </div>
                 {chosen.length === 0 && (
                   <p className="text-xs text-destructive">Choose at least one exercise.</p>
+                )}
+                {answersCode && (
+                  <p className="text-xs text-muted-foreground">
+                    A student who kept this session can download the teacher copy only with this
+                    code:{" "}
+                    <span className="font-mono font-semibold text-foreground">{answersCode}</span>
+                  </p>
                 )}
                 <p className="text-xs text-muted-foreground" suppressHydrationWarning>
                   Created {new Date(existing.createdAt).toLocaleString("en-HK", { timeZone: "Asia/Hong_Kong" })}.

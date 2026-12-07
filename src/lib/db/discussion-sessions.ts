@@ -183,6 +183,7 @@ export async function getSessionDetail(
     adjustedVersions: session.adjustedVersions as AdjustedVersions | null,
     worksheets: summarizeWorksheets(session.worksheets as Worksheets | null),
     accessCode: session.accessCode,
+    sourceSessionId: session.sourceSessionId,
     generationCost,
     totalCreditsUsed:
       Math.round(

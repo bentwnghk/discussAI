@@ -268,7 +268,7 @@ export default function ListenPage() {
                 </Button>
                 <p className="text-xs text-muted-foreground">
                   {hasAudio
-                    ? "Adds a copy to your history, with the worksheet and online practice."
+                    ? "Adds a copy to your history, with the worksheet and online practice. The copy is yours alone: it cannot be shared again."
                     : "This session has no audio left, so it can no longer be kept."}
                 </p>
               </CardContent>

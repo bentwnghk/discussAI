@@ -67,7 +67,7 @@ afterAll(async () => {
 });
 
 describe("keepSession", () => {
-  test("copies the session for the student, with own code, audio and clean worksheets", async () => {
+  test("copies the session for the student, with no access code, own audio and clean worksheets", async () => {
     const teacher = await addUser("t@example.com");
     const student = await addUser("s@example.com");
     const source = await addSource(teacher);
@@ -83,7 +83,8 @@ describe("keepSession", () => {
     expect(copy.userId).toBe(student);
     expect(copy.title).toBe("Teacher's task");
     expect(copy.sourceSessionId).toBe(source.id);
-    expect(copy.accessCode).not.toBe("ABC234");
+    // No access code: the copy cannot be re-shared on /listen.
+    expect(copy.accessCode).toBeNull();
     expect(copy.creditsUsed).toBe(0);
     expect(copy.adjustmentsCreditsUsed).toBe(0);
     expect(copy.audioUrl).not.toBe(source.audioUrl);

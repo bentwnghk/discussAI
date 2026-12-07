@@ -4,7 +4,6 @@ import path from "node:path";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
-import { generateUniqueAccessCode } from "@/lib/db/access-code";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
 import { AUDIO_DIR, levelsWithoutAudio } from "@/lib/audio-file";
 import type { AdjustedVersions, Worksheet, Worksheets } from "@/types";
@@ -76,8 +75,8 @@ async function findKept(userId: string, sourceId: string) {
 /**
  * Copies the session behind a /listen access code into `userId`'s history:
  * transcript, notes, level versions, worksheets and audio. The copy is the
- * user's own: a new access code, its own audio files, no worksheet scores, and
- * cost counters that start at zero. Keeping a session twice returns the first
+ * user's own: no access code (it cannot be re-shared on /listen), its own
+ * audio files, no worksheet scores, and cost counters that start at zero. Keeping a session twice returns the first
  * copy; keeping your own returns it unchanged. A session with no audio file left in
  * any version is refused.
  */
@@ -130,7 +129,8 @@ export async function keepSession(userId: string, code: string): Promise<KeepRes
         ttsVoice: source.ttsVoice,
         adjustedVersions: Object.keys(adjusted).length > 0 ? adjusted : null,
         worksheets: cleanWorksheets(source.worksheets as Worksheets | null),
-        accessCode: await generateUniqueAccessCode(),
+        // No access code: the copy is the student's own and cannot be re-shared.
+        accessCode: null,
         sourceSessionId: source.id,
         charactersCount: source.charactersCount,
         creditsUsed: 0,

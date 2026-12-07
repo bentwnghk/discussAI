@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { discussionSessions } from "@/lib/db/schema";
 import { generateWorksheetDocx } from "@/lib/export/worksheet-docx";
+import { answersCodeFor } from "@/lib/answers-code";
 import { audioFileAvailable } from "@/lib/audio-file";
 import { resolveVersion, resolveWorksheet } from "@/lib/worksheet/version";
 import type { AdjustedVersions } from "@/types";
@@ -14,6 +15,7 @@ const requestSchema = z.object({
   level: z.enum(["original", "simpler", "advanced"]),
   exercises: z.array(z.enum(["blanks", "scramble", "matching"])).min(1),
   copy: z.enum(["student", "teacher"]),
+  answersCode: z.string().trim().max(8).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -54,6 +56,17 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           { error: "This version has no audio left, so Fill in the blanks cannot be included." },
           { status: 409 }
+        );
+      }
+    }
+
+    // A kept copy's teacher copy needs the code its source's owner hands out.
+    if (copy === "teacher" && saved.sourceSessionId) {
+      const expected = answersCodeFor(saved.sourceSessionId);
+      if ((parsed.data.answersCode ?? "").toUpperCase() !== expected) {
+        return NextResponse.json(
+          { error: "That answers code is not right. Ask the teacher who shared this session." },
+          { status: 403 }
         );
       }
     }

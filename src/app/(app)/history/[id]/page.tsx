@@ -2,6 +2,7 @@ import { SessionDetail } from "@/components/history/session-detail";
 import { auth } from "@/lib/auth";
 import { daysUntil } from "@/lib/audio-ttl";
 import { getSessionDetail } from "@/lib/db/discussion-sessions";
+import { answersCodeFor } from "@/lib/answers-code";
 
 export default async function SessionDetailPage({
   params,
@@ -21,12 +22,18 @@ export default async function SessionDetailPage({
     ? daysUntil(initialSession.audioExpiresAt)
     : null;
 
+  // Only the owner of an original sees the code students who kept it need for
+  // teacher copies; a kept copy needs one instead of showing it.
+  const answersCode =
+    initialSession && !initialSession.sourceSessionId ? answersCodeFor(initialSession.id) : null;
+
   // Keyed by id so moving straight to another session starts from fresh state.
   return (
     <SessionDetail
       key={initialSession?.id ?? id}
       initialSession={initialSession}
       expiryDays={expiryDays}
+      answersCode={answersCode}
     />
   );
 }

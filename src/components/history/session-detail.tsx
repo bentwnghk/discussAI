@@ -23,9 +23,11 @@ interface SessionDetailProps {
    * measured on the server at render time.
    */
   expiryDays: number | null;
+  /** The owner's code for teacher copies of kept sessions; null on a kept copy. */
+  answersCode?: string | null;
 }
 
-export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps) {
+export function SessionDetail({ initialSession, expiryDays, answersCode }: SessionDetailProps) {
   const [session, setSession] = useState(initialSession);
   const [activeContent, setActiveContent] = useState<ActiveContent | null>(null);
   // AdjustableContent reads initialVersions only when it mounts, so bumping
@@ -239,6 +241,8 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
                     sessionType={session.sessionType}
                     level={content.level}
                     worksheets={session.worksheets}
+                    answersCode={answersCode}
+                    needsAnswersCode={session.sourceSessionId != null}
                     noAudio={session.levelsWithoutAudio.includes(content.level)}
                     downloadBase={worksheetDownloadBase}
                     onGenerated={handleWorksheetGenerated}

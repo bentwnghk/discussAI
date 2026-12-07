@@ -263,6 +263,8 @@ export interface SessionDetail extends SessionSummary {
   adjustedVersions: AdjustedVersions | null;
   worksheets: WorksheetSummaries;
   accessCode: string | null;
+  /** Set on a copy kept from /listen: its teacher copy needs the source's answers code. */
+  sourceSessionId: string | null;
   /** Cost of the original generation: the recorded cost, or today's default. */
   generationCost: number;
   /** generationCost plus every level adjustment, listen-aloud click and practice tutor call. */
