@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,8 @@ interface AudioPlayerProps {
   expiryDays?: number | null;
   accessCode?: string | null;
   downloadFileName?: string;
+  /** Keep the player in reach at the bottom of the screen once it has scrolled out of view. */
+  floatOnScroll?: boolean;
 }
 
 export function AudioPlayer({
@@ -18,10 +20,25 @@ export function AudioPlayer({
   expiryDays,
   accessCode,
   downloadFileName,
+  floatOnScroll = false,
 }: AudioPlayerProps) {
   const [qr, setQr] = useState<{ code: string; url: string; dataUrl: string } | null>(
     null
   );
+  const slotRef = useRef<HTMLDivElement>(null);
+  const [scrolledPast, setScrolledPast] = useState(false);
+  const floating = floatOnScroll && scrolledPast;
+
+  const hasSrc = !!src;
+  useEffect(() => {
+    const slot = slotRef.current;
+    if (!floatOnScroll || !slot) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    });
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, [floatOnScroll, hasSrc]);
 
   const expiryLabel = useMemo(() => {
     if (expiryDays == null) return null;
@@ -81,9 +98,20 @@ export function AudioPlayer({
         </div>
       </CardHeader>
       <CardContent>
-        <audio controls className="w-full" src={src}>
-          Your browser does not support the audio element.
-        </audio>
+        {/* The slot keeps its height while the player floats, so nothing jumps. */}
+        <div ref={slotRef} className="min-h-[54px]">
+          <div
+            className={
+              floating
+                ? "fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md rounded-full border bg-card p-1 shadow-lg"
+                : undefined
+            }
+          >
+            <audio controls className="w-full" src={src}>
+              Your browser does not support the audio element.
+            </audio>
+          </div>
+        </div>
         {accessCode && (
           <div className="mt-3 flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2">
             <div className="flex min-w-0 items-center gap-2">

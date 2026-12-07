@@ -23,7 +23,11 @@ interface LearningNotesProps {
   /** Public /listen access code: playback is charged to the session owner. */
   accessCode?: string | null;
   onPlaybackCharged?: (playbackCreditsUsed: number) => void;
+  /** Render a single part of the notes (default: all three, under a heading). */
+  section?: "all" | NotesSection;
 }
+
+export type NotesSection = "ideas" | "language" | "strategies";
 
 type Variant = "ideas" | "strategies";
 
@@ -231,20 +235,25 @@ export function LearningNotes({
   sessionId = null,
   accessCode = null,
   onPlaybackCharged,
+  section = "all",
 }: LearningNotesProps) {
   const normalized = normalizeLearningNotes(notes);
+  const show = (name: NotesSection) => section === "all" || section === name;
 
   return (
     <SessionContext.Provider value={{ sessionId, accessCode, onPlaybackCharged }}>
     <div className="space-y-4">
-      <Card className="bg-gradient-to-br from-indigo-500/10 to-purple-500/10">
-        <CardHeader>
-          <CardTitle className="text-center text-2xl">
-            📚 Study Notes 學習筆記
-          </CardTitle>
-        </CardHeader>
-      </Card>
+      {section === "all" && (
+        <Card className="bg-gradient-to-br from-indigo-500/10 to-purple-500/10">
+          <CardHeader>
+            <CardTitle className="text-center text-2xl">
+              📚 Study Notes 學習筆記
+            </CardTitle>
+          </CardHeader>
+        </Card>
+      )}
 
+      {show("ideas") && (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
@@ -255,7 +264,9 @@ export function LearningNotes({
           <NotesBody html={normalized.ideas} variant="ideas" />
         </CardContent>
       </Card>
+      )}
 
+      {show("language") && (
       <Card>
         <CardHeader>
           <CardTitle className="text-purple-600">📖 Language 語言學習</CardTitle>
@@ -264,7 +275,9 @@ export function LearningNotes({
           <LanguageTable html={normalized.language} />
         </CardContent>
       </Card>
+      )}
 
+      {show("strategies") && (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-pink-600 dark:text-pink-400">
@@ -279,6 +292,7 @@ export function LearningNotes({
           />
         </CardContent>
       </Card>
+      )}
     </div>
     </SessionContext.Provider>
   );

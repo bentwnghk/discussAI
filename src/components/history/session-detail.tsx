@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { SessionTabs } from "@/components/history/session-tabs";
 import { WorksheetCard } from "@/components/history/worksheet-card";
 import { AdjustableContent, type ActiveContent } from "@/components/discuss/adjustable-content";
 import { filenamePart, formatCredits } from "@/lib/utils";
@@ -112,6 +113,53 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
     }
   }, [session, activeContent, docxDownloadName]);
 
+  const handlePlaybackCharged = useCallback((playbackCreditsUsed: number) => {
+    setSession((prev) =>
+      prev
+        ? {
+            ...prev,
+            playbackCreditsUsed,
+            totalCreditsUsed:
+              Math.round(
+                (prev.generationCost +
+                  prev.adjustmentsCreditsUsed +
+                  playbackCreditsUsed +
+                  prev.practiceCreditsUsed) *
+                  10
+              ) / 10,
+          }
+        : prev
+    );
+  }, []);
+
+  const handleWorksheetGenerated = useCallback(
+    ({
+      worksheets,
+      adjustmentsCreditsUsed,
+    }: {
+      worksheets: SessionDetailData["worksheets"];
+      adjustmentsCreditsUsed: number;
+    }) =>
+      setSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              worksheets,
+              adjustmentsCreditsUsed,
+              totalCreditsUsed:
+                Math.round(
+                  (prev.generationCost +
+                    adjustmentsCreditsUsed +
+                    prev.playbackCreditsUsed +
+                    prev.practiceCreditsUsed) *
+                    10
+                ) / 10,
+            }
+          : prev
+      ),
+    []
+  );
+
   if (!session) {
     return (
       <div className="container mx-auto px-4 py-8 max-w-5xl">
@@ -164,21 +212,6 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
 
         <Separator />
 
-        {session.inputText && (
-          <Card>
-            <CardHeader>
-              <CardTitle>📌 Task 任務</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="max-h-64 overflow-y-auto rounded-md bg-muted p-4">
-                <pre className="whitespace-pre-wrap text-sm leading-relaxed font-sans">
-                  {session.inputText}
-                </pre>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
         <AdjustableContent
           key={contentKey}
           sessionId={session.id}
@@ -192,24 +225,28 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
           expiryDays={expiryDays}
           audioDownloadBase={audioDownloadBase}
           onActiveChange={setActiveContent}
-          onPlaybackCharged={(playbackCreditsUsed) =>
-            setSession((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    playbackCreditsUsed,
-                    totalCreditsUsed:
-                      Math.round(
-                        (prev.generationCost +
-                          prev.adjustmentsCreditsUsed +
-                          playbackCreditsUsed +
-                          prev.practiceCreditsUsed) *
-                          10
-                      ) / 10,
-                  }
-                : prev
-            )
-          }
+          floatAudio
+          renderSections={(content) => (
+            <SessionTabs
+              taskText={session.inputText}
+              content={content}
+              sessionId={session.id}
+              onPlaybackCharged={handlePlaybackCharged}
+              worksheet={
+                content && (
+                  <WorksheetCard
+                    sessionId={session.id}
+                    sessionType={session.sessionType}
+                    level={content.level}
+                    worksheets={session.worksheets}
+                    downloadBase={worksheetDownloadBase}
+                    onGenerated={handleWorksheetGenerated}
+                  />
+                )
+              }
+            />
+          )}
+          onPlaybackCharged={handlePlaybackCharged}
           onAdjustedVersionSaved={({ adjustmentsCreditsUsed, lastAdjustedAt }) =>
             setSession((prev) =>
               prev
@@ -230,35 +267,6 @@ export function SessionDetail({ initialSession, expiryDays }: SessionDetailProps
             )
           }
         />
-
-        {activeContent && (
-          <WorksheetCard
-            sessionId={session.id}
-            sessionType={session.sessionType}
-            level={activeContent.level}
-            worksheets={session.worksheets}
-            downloadBase={worksheetDownloadBase}
-            onGenerated={({ worksheets, adjustmentsCreditsUsed }) =>
-              setSession((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      worksheets,
-                      adjustmentsCreditsUsed,
-                      totalCreditsUsed:
-                        Math.round(
-                          (prev.generationCost +
-                            adjustmentsCreditsUsed +
-                            prev.playbackCreditsUsed +
-                            prev.practiceCreditsUsed) *
-                            10
-                        ) / 10,
-                    }
-                  : prev
-              )
-            }
-          />
-        )}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Loader2, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,10 @@ interface AdjustableContentProps {
   onPlaybackCharged?: (playbackCreditsUsed: number) => void;
   /** Hide generation UI (intro copy, cost, generation hints) — e.g. admin viewing saved versions. */
   readOnly?: boolean;
+  /** Replaces the default transcript + study notes below the audio player. */
+  renderSections?: (content: ActiveContent | null) => ReactNode;
+  /** Keep the audio player reachable while the page is scrolled past it. */
+  floatAudio?: boolean;
 }
 
 const LEVEL_LABELS: Record<ContentLevel, { label: string; hint: string }> = {
@@ -71,6 +75,8 @@ export function AdjustableContent({
   onAdjustedVersionSaved,
   onPlaybackCharged,
   readOnly = false,
+  renderSections,
+  floatAudio = false,
 }: AdjustableContentProps) {
   const { refreshBalance } = useCredits();
   const [versions, setVersions] = useState<AdjustedVersions>(initialVersions ?? {});
@@ -288,20 +294,27 @@ export function AdjustableContent({
       </Card>
 
       <AudioPlayer
+        floatOnScroll={floatAudio}
         src={activeAudio}
         accessCode={accessCode}
         expiryDays={expiryDays}
         downloadFileName={audioDownloadName}
       />
 
-      {content && <TranscriptDisplay items={content.items} />}
+      {renderSections ? (
+        renderSections(content)
+      ) : (
+        <>
+          {content && <TranscriptDisplay items={content.items} />}
 
-      {content && (
-        <LearningNotes
-          notes={content.learningNotes}
-          sessionId={readOnly ? null : sessionId}
-          onPlaybackCharged={onPlaybackCharged}
-        />
+          {content && (
+            <LearningNotes
+              notes={content.learningNotes}
+              sessionId={readOnly ? null : sessionId}
+              onPlaybackCharged={onPlaybackCharged}
+            />
+          )}
+        </>
       )}
     </div>
   );

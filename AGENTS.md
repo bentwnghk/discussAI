@@ -78,6 +78,7 @@ src/
 │   │   ├── practice-ui.tsx     # Shared parts: chips, score pills, segmented controls, chart cards
 │   │   ├── practice-options.ts # Display options (charts, density, columns), remembered by the browser
 │   │   └── practice-export.ts  # The tables as CSV
+│   ├── history/                # History list, session detail, worksheet card, and `session-tabs.tsx` (the detail page's Task/Transcript/Ideas/Language/Strategies/Worksheet tabs; `?tab=` in the URL; Adjust Level + the floating audio player stay above them via `AdjustableContent`'s `renderSections`/`floatAudio`)
 │   ├── landing/                # Public landing/marketing page
 │   ├── layout/                 # Header, footer
 │   └── ui/                     # Shadcn UI primitives (do not modify directly)
