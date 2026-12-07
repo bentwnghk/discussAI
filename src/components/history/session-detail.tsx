@@ -183,7 +183,7 @@ export function SessionDetail({ initialSession, expiryDays, answersCode }: Sessi
   return (
     <div className="container mx-auto px-4 py-8 max-w-5xl">
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="space-y-3">
           <div>
             <h1 className="text-2xl font-bold">{session.title}</h1>
             {/* Also rendered on the server; suppress in case its ICU formats
@@ -198,7 +198,8 @@ export function SessionDetail({ initialSession, expiryDays, answersCode }: Sessi
                 : `${formatCredits(session.totalCreditsUsed)} credits`}
             </p>
           </div>
-          <div className="flex gap-2">
+          {/* Below the subtitle so title and subtitle get the full row width. */}
+          <div className="flex flex-wrap gap-2">
             {/* A kept copy is not exported: the notes' QR link would share the teacher's code. */}
             <Button
               variant="outline"
