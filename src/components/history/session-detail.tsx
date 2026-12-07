@@ -199,7 +199,17 @@ export function SessionDetail({ initialSession, expiryDays, answersCode }: Sessi
             </p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={handleExportDocx}>
+            {/* A kept copy is not exported: the notes' QR link would share the teacher's code. */}
+            <Button
+              variant="outline"
+              onClick={handleExportDocx}
+              disabled={session.sourceSessionId != null}
+              title={
+                session.sourceSessionId
+                  ? "Not available on a kept copy"
+                  : undefined
+              }
+            >
               <FileText className="mr-2 h-4 w-4" />
               Export to Word
             </Button>

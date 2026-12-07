@@ -46,7 +46,9 @@ describe("WorksheetCard", () => {
   });
 
   test("a kept copy unlocks the teacher copy only with the answers code", async () => {
-    const fetchMock = vi.fn(async (url: string) =>
+    // The rest parameter keeps the call records two elements long, so the
+    // assertions can read the request body.
+    const fetchMock = vi.fn(async (...[url]: [string, RequestInit?]) =>
       url.startsWith("/api/worksheet/docx")
         ? new Response(
             JSON.stringify({
@@ -71,7 +73,7 @@ describe("WorksheetCard", () => {
 
     await screen.findByText(/not right/i);
     const call = fetchMock.mock.calls.find(([url]) => String(url).startsWith("/api/worksheet/docx"));
-    const body = JSON.parse(String((call?.[1] as RequestInit).body));
+    const body = JSON.parse(String(call?.[1]?.body));
     expect(body.answersCode).toBe("X7K2QP");
     expect(body.exercises).toEqual(["blanks", "scramble", "matching"]);
   });
