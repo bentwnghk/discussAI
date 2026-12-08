@@ -46,6 +46,18 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* The landing page's own type system (its fonts are loaded by src/app/page.tsx);
+     the app itself keeps --font-sans and --font-heading. */
+  --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-figtree), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-label: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* The landing page's palette: ink, paper, highlighter and gold star. */
+  --color-ink: var(--landing-ink);
+  --color-chalk: var(--landing-chalk);
+  --color-paper: var(--landing-paper);
+  --color-sheet: var(--landing-sheet);
+  --color-rule: var(--landing-rule);
+  --color-gold: var(--landing-gold);
 }
 
 :root {
@@ -81,6 +93,13 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* Landing page: ink and gold stay put; paper, sheets and rules follow the theme. */
+  --landing-ink: #15243d;
+  --landing-chalk: #f4f5f1;
+  --landing-gold: #f4b400;
+  --landing-paper: #f3f4f0;
+  --landing-sheet: #ffffff;
+  --landing-rule: #dfe2dc;
 }
 
 .dark {
@@ -115,6 +134,9 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --landing-paper: #0b1320;
+  --landing-sheet: #15243d;
+  --landing-rule: #273854;
 }
 
 @layer base {
@@ -167,6 +189,54 @@
 .prose br + br {
   display: block;
   margin-top: 0.5rem;
+}
+
+/* Landing page -------------------------------------------------------- */
+
+@layer components {
+  /* A highlighter stroke behind the lower half of a line of text. Its colour
+     is set where it is used, as --marker-light and --marker-dark. */
+  .landing-marker {
+    --marker: var(--marker-light, rgb(244 180 0 / 0.5));
+    background-image: linear-gradient(transparent 58%, var(--marker) 58%, var(--marker) 90%, transparent 90%);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
+  .dark .landing-marker {
+    --marker: var(--marker-dark, rgb(244 180 0 / 0.32));
+  }
+
+  /* The Word worksheet's fonts: Arial with a Chinese fallback, as the file itself uses. */
+  .landing-sheet-font {
+    font-family: Arial, "Helvetica Neue", "Microsoft JhengHei", "PingFang HK",
+      "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  }
+}
+
+/* The fill of a showcase tab that advances on its own; paused while the visitor reads. */
+@keyframes landing-tab-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.landing-tab-fill {
+  transform-origin: left;
+  animation: landing-tab-fill var(--tab-interval, 6s) linear forwards;
+}
+
+.landing-tab-fill[data-paused="true"] {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-tab-fill {
+    display: none;
+  }
 }
 
 @keyframes practice-shake {

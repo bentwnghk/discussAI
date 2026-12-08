@@ -30,6 +30,7 @@ The project uses **npm** as the primary package manager (Node >= 18).
 - **Effects that fetch**: `react-hooks/set-state-in-effect` rejects an effect whose body calls a function it can see setting state, even after an `await`. The admin page therefore calls its loaders from its one initial-load effect, and from event handlers and timers; set state inside those, not in a new one-line `useEffect`.
 - **Auth settings**: `src/lib/auth.ts` reads `SESSION_MAX_AGE` and `MAX_CONCURRENT_SESSIONS` when it loads. To test another setting: `vi.stubEnv(...)`, `vi.resetModules()`, then import it again (`src/lib/auth.test.ts`).
 - **Caveats**: `next-auth` has to stay in `server.deps.inline` (`vitest.config.ts`): it imports `next/server` without the extension, as Next's bundler resolves it and Node's own loader does not. Sonner drops a toast fired before the `Toaster` has subscribed, and effects run in tree order, so anything that toasts on mount goes after the `Toaster`. `jsdom` is held at 26 and `vitest` at 3 on purpose: jsdom 31 optionally depends on `@napi-rs/canvas@^1` while the app uses `^0.1`, and vitest 5 needs `@types/node@^22` while the repo has `^20`.
+- **Landing page** (`src/components/landing/`): its mockups are stills of the app, drawn with the light theme's colours pinned (they keep them in dark mode) and the app's own font variables, on a page styled with the `ink`, `paper`, `sheet`, `rule`, `gold` and `chalk` tokens `globals.css` defines; the page's three fonts are loaded by `src/app/page.tsx`, so only that route carries them. `landing-sample.ts` is one sample session and a real `Worksheet`, and the mockups are derived from it with the app's builders (`buildBlankTurns`, `buildSentences`, `buildMatching`), so change the sample there, never inside a mock. `ScaledFrame` draws a canvas at a fixed size and scales it to the room it has. The teacher report's charts are drawn by hand: `recharts` stays out of the page. In a test, stub `IntersectionObserver` (motion's `useInView` throws without it) and mock `qrcode` (jsdom has no canvas); the tests use plain `expect(...).toBe(...)`, not jest-dom matchers.
 
 ### Docker
 
@@ -145,7 +146,7 @@ scripts/                        # SQL migrations (init-db.sql + incremental migr
 - **Styling**: Uses **Tailwind CSS v4** with CSS-first configuration (no `tailwind.config.ts`). Theme uses OKLCH color variables. Follow mobile-first responsive design patterns.
 - **Dark Mode**: Uses `next-themes` with `darkMode: ["class"]`. Ensure all new UI elements support both light and dark modes using Tailwind `dark:` classes.
 - **Icons**: Use **lucide-react**.
-- **Fonts**: Poppins (headings) + Plus Jakarta Sans (body) via `next/font/google`.
+- **Fonts**: Poppins (headings) + Inter (body) via `next/font/google`, set on `<html>` in `src/app/layout.tsx`. The landing page loads its own three in `src/app/page.tsx` alone: Bricolage Grotesque (display), Figtree (body) and IBM Plex Mono (labels), as the `font-display`, `font-body` and `font-label` utilities.
 - **Animations**: Use `motion` (Framer Motion successor) and `tw-animate-css`.
 
 ### 4. State Management
@@ -292,7 +293,19 @@ API routes are in `src/app/api/`. Key endpoints:
 - **UI Consistency**: Ensure all new UI elements support both light and dark modes using Tailwind `dark:` classes.
 
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
