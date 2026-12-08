@@ -337,8 +337,9 @@ function Rings() {
   const size = 240;
   const middle = size / 2;
   return (
-    <div className="flex flex-col items-center gap-5 lg:flex-row lg:justify-center lg:gap-8">
-      <div className="relative h-60 w-60 shrink-0">
+    <div className="flex flex-col items-center gap-5 lg:flex-row lg:justify-center lg:gap-6">
+      {/* At lg the ring yields (it is an svg, it scales) so the legend keeps its percentages inside the card. */}
+      <div className="relative size-60 shrink-0 lg:size-52 lg:shrink">
         <svg viewBox={`0 0 ${size} ${size}`} className="size-full" role="img" aria-label="Average best score by exercise">
           {SAMPLE_REPORT.averages.map((item, index) => {
             const { inner, outer } = RINGS[index];

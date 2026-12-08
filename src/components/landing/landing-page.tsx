@@ -11,6 +11,7 @@ import {
   Ear,
   FileCheck2,
   Headphones,
+  KeyRound,
   Layers,
   Lightbulb,
   ListChecks,
@@ -20,6 +21,7 @@ import {
   RotateCcw,
   Shuffle,
   SlidersHorizontal,
+  Smartphone,
   Sprout,
   Trophy,
   Users,
@@ -330,8 +332,8 @@ function JourneySection() {
                   </span>
                   <h3 className="font-display text-xl leading-tight font-extrabold tracking-tight">{step.title}</h3>
                 </div>
-                {/* Its picture waits for a screen wide enough to set it beside the text. */}
-                <div className={cn("mt-4 hidden min-h-[112px] flex-col justify-center sm:flex", mockFont)}>{VISUALS[step.key]}</div>
+                {/* Its picture, on every screen: the mocks are fluid, so they hold at 390px too. */}
+                <div className={cn("mt-4 flex min-h-[112px] flex-col justify-center", mockFont)}>{VISUALS[step.key]}</div>
                 <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{step.text}</p>
                 <ul className="mt-4 flex flex-wrap gap-1.5">
                   {step.tags.map((tag) => (
@@ -377,7 +379,9 @@ function GamePanel({ game, className }: { game: WorksheetExercise; className?: s
       className={cn("flex justify-center", className)}
     >
       <p className="sr-only">{GAME_SCREEN[game]}</p>
-      <div aria-hidden className="flex w-full justify-center">
+      {/* A definite width at xl: the phone sits in the grid's `auto` middle track, and a
+          percentage-only canvas gives an `auto` track nothing to measure — it would collapse. */}
+      <div aria-hidden className="flex w-full justify-center xl:w-[305px]">
         <ScaledFrame width={412} height={880} maxScale={0.74}>
           <PhoneGame game={game} />
         </ScaledFrame>
@@ -702,17 +706,17 @@ function TeacherSection() {
         </AnimatedSection>
 
         <AnimatedSection as="ul" className="mt-10 grid gap-8 md:grid-cols-3" staggerDelay={0.1}>
-          <Point icon={ClipboardCheck} dark title="Teacher copy with answers">
-            Download the same worksheet with every answer filled in. Students who kept a shared session get the
-            teacher copy only with your answers code.
+          <Point icon={Smartphone} dark title="Homework without accounts">
+            Set it and share the code, or the QR on the worksheet. Students hear the discussion on their own
+            phones with no sign-in at all — and keeping a copy to practise needs just a Google account.
+          </Point>
+          <Point icon={KeyRound} dark title="The answers stay yours">
+            The class prints a student copy with every blank empty. Yours is the only one with the answers, in
+            red — and for anyone else, your answers code is the only key to it.
           </Point>
           <Point icon={BarChart3} dark title="One practice report">
             Each student&apos;s best score on every exercise, their XP and rank, and who left a game half-way.
             Filter by period, version or exercise; export the table as CSV.
-          </Point>
-          <Point icon={Headphones} dark title="Homework that listens">
-            The QR code on the worksheet opens the recording on any phone, with no sign-in, so Listen &amp; Fill
-            works at home too.
           </Point>
         </AnimatedSection>
         <p className="mt-8 text-center text-xs text-chalk/50">
