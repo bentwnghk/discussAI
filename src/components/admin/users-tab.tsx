@@ -42,7 +42,12 @@ export function UsersTab({ viewer, focus, onViewUserData }: UsersTabProps) {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [classFilter, setClassFilter] = useState<string>("all");
-  const [schoolFilter, setSchoolFilter] = useState<string>(isSuperAdmin ? "all" : "none");
+  // Seeds a click-through's school: the tab unmounts while another tab is
+  // active, so it always mounts fresh with the focus in hand — the
+  // prop-change branch below only covers updates while mounted.
+  const [schoolFilter, setSchoolFilter] = useState<string>(
+    focus?.schoolId ?? (isSuperAdmin ? "all" : "none")
+  );
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
   const [page, setPage] = useState(1);
@@ -50,8 +55,9 @@ export function UsersTab({ viewer, focus, onViewUserData }: UsersTabProps) {
 
   const [editClassesFor, setEditClassesFor] = useState<ManagedUser | null>(null);
 
-  // Another tab's click-through lands here: applied while rendering, the
-  // React-endorsed way to adjust state when a prop changes.
+  // Another tab's click-through arriving while mounted is applied while
+  // rendering, the React-endorsed way to adjust state when a prop changes.
+  // One that arrives before the mount is seeded into the initial state above.
   const [lastFocus, setLastFocus] = useState<{ schoolId?: string } | undefined>(focus);
   if (focus !== lastFocus) {
     setLastFocus(focus);

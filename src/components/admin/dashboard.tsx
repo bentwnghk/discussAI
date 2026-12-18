@@ -216,6 +216,11 @@ export function Dashboard({ viewer }: DashboardProps) {
         onValueChange={(value) => {
           setActiveTab(value);
           if (value === "practice") setPracticeVisited(true);
+          // A manual tab switch drops a pending click-through: the jump is
+          // one-shot, not a filter that sticks to the tab. (A click-through
+          // itself lands here never — viewUsage sets the tab directly.)
+          if (value !== "usage") setUsageFocus(undefined);
+          if (value !== "users") setUsersFocus(undefined);
         }}
       >
         {/* The tab bar scrolls on a phone: up to seven tabs sit here. */}

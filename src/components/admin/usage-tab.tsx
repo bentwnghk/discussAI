@@ -52,9 +52,12 @@ export function UsageTab({ viewer, focus, onOpenSession }: UsageTabProps) {
 
   const [rows, setRows] = useState<DiscussionRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [classId, setClassId] = useState<string>("all");
-  const [audience, setAudience] = useState<"students" | "teachers">("students");
+  // A click-through's filters seed the initial state: the tab unmounts while
+  // another tab is active, so it always mounts fresh with the focus in hand —
+  // the prop-change branch below only covers updates while mounted.
+  const [search, setSearch] = useState(focus?.q ?? "");
+  const [classId, setClassId] = useState<string>(focus?.classId ?? "all");
+  const [audience, setAudience] = useState<"students" | "teachers">(focus?.audience ?? "students");
   const [schoolId, setSchoolId] = useState<string>("all");
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
@@ -65,8 +68,10 @@ export function UsageTab({ viewer, focus, onOpenSession }: UsageTabProps) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
-  // Another tab's click-through lands here: applied while rendering, the
-  // React-endorsed way to adjust state when a prop changes.
+  // Another tab's click-through arriving while mounted (a keepMounted tab,
+  // say) is applied while rendering, the React-endorsed way to adjust state
+  // when a prop changes. One that arrives before the mount is seeded into the
+  // initial state above.
   const [lastFocus, setLastFocus] = useState<UsageFocus | undefined>(focus);
   if (focus !== lastFocus) {
     setLastFocus(focus);
