@@ -25,7 +25,7 @@ import type { StaffContext } from "@/lib/db/staff";
 import type { ManagedUser } from "@/lib/db/staff";
 import type { ClassInfo } from "@/lib/db/classes";
 import type { UserRole } from "@/lib/roles";
-import { roleLabel } from "@/lib/roles";
+import { assignableRoles, roleLabel } from "@/lib/roles";
 
 interface UsersTabProps {
   viewer: StaffContext;
@@ -37,6 +37,12 @@ interface UsersTabProps {
 
 export function UsersTab({ viewer, focus, onViewUserData }: UsersTabProps) {
   const isSuperAdmin = viewer.role === "super-admin";
+  // The roles this viewer may hand out: everything for a super-admin, only
+  // teacher and student for an admin — what the PATCH route enforces anyway.
+  const assignable = assignableRoles(viewer.role);
+  const roleItems = Object.fromEntries(
+    assignable.map((role) => [role, roleLabel(role)] as const)
+  );
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -181,6 +187,7 @@ export function UsersTab({ viewer, focus, onViewUserData }: UsersTabProps) {
         </div>
         <Select
           value={roleFilter}
+          items={{ all: "All Roles", ...roleItems }}
           onValueChange={(v) => {
             setRoleFilter(v ?? "all");
             setPage(1);
@@ -191,10 +198,11 @@ export function UsersTab({ viewer, focus, onViewUserData }: UsersTabProps) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Roles</SelectItem>
-            <SelectItem value="super-admin">Super Admin</SelectItem>
-            <SelectItem value="admin">Admin</SelectItem>
-            <SelectItem value="teacher">Teacher</SelectItem>
-            <SelectItem value="student">Student</SelectItem>
+            {assignable.map((role) => (
+              <SelectItem key={role} value={role}>
+                {roleLabel(role)}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select
@@ -304,16 +312,14 @@ export function UsersTab({ viewer, focus, onViewUserData }: UsersTabProps) {
                           {manageable ? (
                             <Select
                               value={user.role}
+                              items={roleItems}
                               onValueChange={(v) => changeRole(user, v ?? user.role)}
                             >
                               <SelectTrigger size="sm" className="w-[140px]">
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
-                                {(isSuperAdmin
-                                  ? (["super-admin", "admin", "teacher", "student"] as const)
-                                  : (["teacher", "student"] as const)
-                                ).map((role) => (
+                                {assignable.map((role) => (
                                   <SelectItem key={role} value={role}>
                                     {roleLabel(role)}
                                   </SelectItem>

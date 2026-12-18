@@ -6,6 +6,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { and, eq, sql, type SQL } from "drizzle-orm";
+import { isAdminEmail } from "@/lib/admin";
 import type { StaffContext } from "@/lib/db/staff";
 
 // The permission predicates every staff-facing API checks against, and the
@@ -30,11 +31,14 @@ export async function canManageUser(
   if (actor.role !== "admin") return false;
 
   const [row] = await db
-    .select({ role: users.role, schoolId: users.schoolId })
+    .select({ role: users.role, schoolId: users.schoolId, email: users.email })
     .from(users)
     .where(eq(users.id, targetId))
     .limit(1);
   if (!row) return false;
+  // ADMIN_EMAIL users are super-admins at read time (getStaffContext) whatever
+  // their row says, so an admin's hands are off them like any super-admin's.
+  if (isAdminEmail(row.email)) return false;
   // Admins manage their school's teachers and students, never another school
   // and never an admin (that is the super-admin's call).
   if (!actor.schoolId || row.schoolId !== actor.schoolId) return false;

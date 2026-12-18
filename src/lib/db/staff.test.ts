@@ -11,7 +11,8 @@ const pg = await vi.hoisted(async () => {
 });
 vi.mock("@/lib/db", () => ({ db: pg.db }));
 
-import { getStaffContext, provisionUser } from "@/lib/db/staff";
+import { getStaffContext, listManagedUsers, provisionUser } from "@/lib/db/staff";
+import { canManageUser } from "@/lib/db/scope";
 import {
   addMembers,
   createClass,
@@ -101,6 +102,65 @@ describe("roles", () => {
       await provisionUser(studentId, EMAILS.student);
       const [row] = await pg.db.select().from(schema.users).where(sql`${schema.users.id} = ${studentId}`);
       expect(row.role).toBe("super-admin");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe("listManagedUsers", () => {
+  test("an admin does not see super-admin rows, in their school or out of it", async () => {
+    const ids = (await listManagedUsers(await viewerOf(adminId))).map((u) => u.id);
+    expect(ids).not.toContain(superId);
+    // The rest of the admin's scope is untouched: the school's staff and
+    // students, plus the users in no school who the admin can place.
+    expect(ids).toContain(adminId);
+    expect(ids).toContain(teacherId);
+    expect(ids).toContain(studentId);
+    expect(ids).toContain(outsiderId);
+  });
+
+  test("an ADMIN_EMAIL user hides even though their row says teacher", async () => {
+    // The read-time override makes this row a super-admin whatever it says.
+    vi.stubEnv("ADMIN_EMAIL", EMAILS.teacher);
+    try {
+      const ids = (await listManagedUsers(await viewerOf(adminId))).map((u) => u.id);
+      expect(ids).not.toContain(teacherId);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  test("a super-admin still sees every super-admin row", async () => {
+    const users = await listManagedUsers(await viewerOf(superId));
+    expect(users.map((u) => u.id)).toContain(superId);
+    expect(users.map((u) => u.role)).toContain("super-admin");
+  });
+
+  test("the role filter still works within what remains", async () => {
+    const ids = (await listManagedUsers(await viewerOf(adminId), { role: "student" })).map(
+      (u) => u.id
+    );
+    expect(ids).toContain(studentId);
+    expect(ids).not.toContain(teacherId);
+    expect(ids).not.toContain(adminId);
+  });
+});
+
+describe("canManageUser", () => {
+  test("an admin manages their school's teachers and students", async () => {
+    const admin = await viewerOf(adminId);
+    expect(await canManageUser(admin, teacherId)).toBe(true);
+    expect(await canManageUser(admin, studentId)).toBe(true);
+  });
+
+  test("an ADMIN_EMAIL user is out of an admin's hands whatever their row says", async () => {
+    // The row says teacher, which alone would be manageable; the env decides.
+    vi.stubEnv("ADMIN_EMAIL", EMAILS.teacher);
+    try {
+      expect(await canManageUser(await viewerOf(adminId), teacherId)).toBe(false);
+      // The super-admin keeps their power over the env-listed user.
+      expect(await canManageUser(await viewerOf(superId), teacherId)).toBe(true);
     } finally {
       vi.unstubAllEnvs();
     }

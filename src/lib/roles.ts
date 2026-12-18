@@ -21,6 +21,16 @@ export const STAFF_ROLES: readonly UserRole[] = [
 /** What an admin may assign: everything except the admin levels. */
 export const ADMIN_ASSIGNABLE_ROLES: readonly UserRole[] = ["teacher", "student"];
 
+/**
+ * The roles a viewer of the Users tab may hand out: all of them for a
+ * super-admin, the assignable subset for an admin. The role filter and each
+ * row's role editor build their options from this, matching what the users
+ * PATCH route (src/app/api/admin/users/[id]/route.ts) enforces server-side.
+ */
+export function assignableRoles(viewerRole: UserRole): readonly UserRole[] {
+  return viewerRole === "super-admin" ? USER_ROLES : ADMIN_ASSIGNABLE_ROLES;
+}
+
 export function isUserRole(value: unknown): value is UserRole {
   return (
     typeof value === "string" && USER_ROLES.includes(value as UserRole)

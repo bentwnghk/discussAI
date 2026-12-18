@@ -5,7 +5,8 @@ import { isUserRole } from "@/lib/roles";
 
 /**
  * The Users tab's rows. A super-admin sees everyone (with schoolId=all|none|<id>),
- * an admin their school plus the users in no school. Teachers have no Users tab.
+ * an admin their school plus the users in no school, minus the super-admin rows.
+ * Teachers have no Users tab.
  */
 export async function GET(req: NextRequest) {
   const gate = await guard("super-admin", "admin");

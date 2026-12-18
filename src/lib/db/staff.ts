@@ -16,11 +16,12 @@ import {
   inArray,
   isNull,
   ne,
+  notInArray,
   or,
   sql,
   type SQL,
 } from "drizzle-orm";
-import { isAdminEmail } from "@/lib/admin";
+import { getAdminEmails, isAdminEmail } from "@/lib/admin";
 import { isSpecialAccessEmail } from "@/lib/special-access";
 import type { UserRole } from "@/lib/roles";
 import { isStaffRole } from "@/lib/roles";
@@ -282,8 +283,9 @@ export interface ManagedUser {
 /**
  * The users the Users tab lists. A super-admin sees everyone (optionally one
  * school, or those in no school); an admin sees their school and the users in
- * no school, who they can place. Class filters check the class is in the
- * viewer's scope first.
+ * no school, who they can place — minus every super-admin row, who are out of
+ * an admin's hands whatever school they belong to. Class filters check the
+ * class is in the viewer's scope first.
  */
 export async function listManagedUsers(
   viewer: StaffContext,
@@ -308,6 +310,17 @@ export async function listManagedUsers(
   } else {
     // Teachers have no Users tab; nothing to list.
     return [];
+  }
+
+  // Super-admins are invisible below the super-admin level. The role column
+  // alone is not enough: ADMIN_EMAIL users are super-admins at read time
+  // (getStaffContext) whatever their row says, so their emails hide too.
+  if (viewer.role !== "super-admin") {
+    conditions.push(ne(users.role, "super-admin"));
+    const adminEmails = getAdminEmails();
+    if (adminEmails.length > 0) {
+      conditions.push(notInArray(users.email, adminEmails));
+    }
   }
 
   if (filters.role) conditions.push(eq(users.role, filters.role));
