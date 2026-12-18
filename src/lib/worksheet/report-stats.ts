@@ -195,6 +195,9 @@ export function lastActivity(worksheet: PracticeReportWorksheet): string | null 
 
 export type RangePreset = "all" | "7d" | "30d" | "90d" | "month" | "custom";
 
+/** Which kind of user's worksheets are shown. */
+export type ReportAudience = "all" | "students" | "teachers";
+
 export interface PracticeFilters {
   /** Words that the student's name or email, or the session title, have to contain. */
   search: string;
@@ -206,6 +209,10 @@ export interface PracticeFilters {
   /** The custom period, as `YYYY-MM-DD` days. */
   from: string;
   to: string;
+  /** Only this class's members; "" means every class. */
+  classId: string;
+  /** Whose worksheets: both kinds, or one. */
+  audience: ReportAudience;
 }
 
 export const DEFAULT_FILTERS: PracticeFilters = {
@@ -215,6 +222,8 @@ export const DEFAULT_FILTERS: PracticeFilters = {
   range: "all",
   from: "",
   to: "",
+  classId: "",
+  audience: "all",
 };
 
 export const RANGE_OPTIONS: { value: RangePreset; label: string }[] = [
@@ -275,6 +284,31 @@ const inRange = (day: string, range: { from: string; to: string } | null): boole
 const terms = (search: string): string[] => search.toLowerCase().split(/\s+/).filter(Boolean);
 
 /**
+ * The worksheets whose owner passes the class and audience filters. Run before
+ * `filterWorksheets`, which narrows by the worksheet itself: who owns a
+ * worksheet is looked up in `users`, so the caller passes the report's users.
+ */
+export function filterWorksheetsByOwner(
+  worksheets: PracticeReportWorksheet[],
+  filters: PracticeFilters,
+  users: readonly { id: string; role: string; classes: { id: string }[] }[]
+): PracticeReportWorksheet[] {
+  if (filters.classId === "" && filters.audience === "all") return worksheets;
+  const byUser = new Map(users.map((user) => [user.id, user]));
+  return worksheets.filter((worksheet) => {
+    const user = byUser.get(worksheet.userId);
+    if (!user) return false;
+    if (filters.audience !== "all" && user.role !== (filters.audience === "students" ? "student" : "teacher")) {
+      return false;
+    }
+    if (filters.classId !== "" && !user.classes.some((c) => c.id === filters.classId)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+/**
  * The worksheets the filters select. The search and the version filter apply
  * here; of the exercise filter only the paused runs take notice, because XP
  * and tutor credits belong to the whole worksheet, not to one exercise.
@@ -330,7 +364,9 @@ export function activeFilterCount(filters: PracticeFilters): number {
     (terms(filters.search).length > 0 ? 1 : 0) +
     (filters.levels.length > 0 ? 1 : 0) +
     (filters.exercises.length > 0 ? 1 : 0) +
-    (filters.range !== "all" ? 1 : 0)
+    (filters.range !== "all" ? 1 : 0) +
+    (filters.classId !== "" ? 1 : 0) +
+    (filters.audience !== "all" ? 1 : 0)
   );
 }
 

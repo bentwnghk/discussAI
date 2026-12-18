@@ -181,8 +181,20 @@ export interface PracticeReportWorksheet {
   practiceCreditsUsed: number;
 }
 
-/** What `/api/admin/practice` sends: every stored worksheet, without its answers. */
+/** A user in the practice report's scope, so the browser can filter by class or audience. */
+export interface PracticeReportUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+  schoolId: string | null;
+  /** Every class the user is in or teaches, so one pick narrows their rows. */
+  classes: { id: string; name: string }[];
+}
+
+/** What `/api/admin/practice` sends: who is in scope, and every stored worksheet, without its answers. */
 export interface PracticeReport {
+  users: PracticeReportUser[];
   worksheets: PracticeReportWorksheet[];
 }
 

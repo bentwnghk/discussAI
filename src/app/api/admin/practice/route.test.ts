@@ -97,9 +97,9 @@ beforeEach(async () => {
 });
 
 describe("GET /api/admin/practice", () => {
-  test("refuses anyone who is not signed in as an admin", async () => {
+  test("refuses anyone who is not signed in as staff", async () => {
     signedIn.session = null;
-    expect((await GET()).status).toBe(403);
+    expect((await GET()).status).toBe(401);
 
     signedIn.session = { user: { id: studentId, email: "student@example.com" } };
     expect((await GET()).status).toBe(403);
@@ -133,6 +133,25 @@ describe("GET /api/admin/practice", () => {
       paused: [{ exercise: "scramble", savedAt: "2026-12-02T09:00:00.000Z" }],
       practiceCreditsUsed: 1.5,
     });
+    // The users in scope travel with the report, for the browser's filters.
+    expect(report.users).toEqual([
+      {
+        id: adminId,
+        name: "Admin",
+        email: ADMIN_EMAIL,
+        role: "super-admin",
+        schoolId: null,
+        classes: [],
+      },
+      {
+        id: studentId,
+        name: "Chan Tai Man",
+        email: "student@example.com",
+        role: "student",
+        schoolId: null,
+        classes: [],
+      },
+    ]);
 
     // The admin sees how students did, not what the answers were.
     expect(JSON.stringify(report)).not.toContain("Secret");

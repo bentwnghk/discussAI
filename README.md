@@ -282,28 +282,100 @@ matcher: [
 
 ---
 
-## Admin Dashboard
+## Dashboard (Schools, Classes & Users)
 
-An admin dashboard for monitoring app usage, purchases, and user activity. Accessible only to users whose email is listed in the `ADMIN_EMAIL` environment variable.
+A role-aware dashboard for managing schools, classes, users and their data. Accessible to staff: `super-admin` (emails in `ADMIN_EMAIL`), `admin`, and `teacher` — roles assigned in the Users tab and stored on the user; students are sent back to the app.
 
 ### Access Control
 
 | Layer | Mechanism |
 | --- | --- |
-| 🔑 __Configuration__ | `ADMIN_EMAIL` env var — comma-separated list of admin email addresses |
-| 🛡️ __JWT Token__ | `isAdmin` boolean set in NextAuth JWT/session callbacks via `src/lib/auth.ts` |
-| 🚪 __Server Guard__ | `src/app/(app)/admin/layout.tsx` — server component redirects non-admins to `/discuss` |
-| 🔒 __API Routes__ | Each `/api/admin/*` route verifies `auth()` + `isAdminEmail()` before returning data |
-| 📱 __Header__ | "Dashboard" menu item (with ShieldCheck icon) only appears for admin users |
+| 🔑 __Configuration__ | `ADMIN_EMAIL` env var — comma-separated super-admin emails |
+| 🛡️ __Role__ | `user.role` (super-admin / admin / teacher / student), resolved from the database on every request — never from the session cookie, so a role change or ban applies at once (`src/lib/db/staff.ts`) |
+| 🚪 __Server Guard__ | `src/app/(app)/admin/layout.tsx` + the page — students are redirected to `/discuss` |
+| 🔒 __API Routes__ | Each staff API checks the caller's role and scope in the database before returning data (`src/lib/api-staff.ts` + `src/lib/db/scope.ts`) |
+| 📱 __Header__ | "Dashboard" menu item for all staff; the avatar menu shows the user's school and classes |
 
-### Dashboard Tabs
+### Roles
+
+| | super-admin | admin | teacher | student |
+| --- | --- | --- | --- | --- |
+| Schools (create, domains, monthly credits, delete) | ✓ | | | |
+| Users (role, school, classes, ban) | everyone | own school + users in no school | | |
+| Classes (create, edit, members, join link) | every school | their school | their own classes | joins by link |
+| Usage & Practice | everyone | their school | their classes' students, no cost figures | |
+| Purchases & Sign-ins | ✓ | | | |
+
+### Tabs
 
 | Tab | Data | Features |
 | --- | --- | --- |
-| 💰 __Usage__ | All discussion sessions across all users | Search by name/email/title/mode; sort by user, date, title, mode; shows credits consumed or TTS cost |
-| 🛒 __Purchases__ | All Stripe purchases plus monthly credit grants/expiries across all users | Sort by user, date, package, amount paid; purchases show status (completed/pending/failed), monthly rows show granted/expired with signed credits |
-| 🔑 __Sign-ins__ | All user sign-in events | Sort by user or date; shows provider (e.g. google) |
-| 🎮 __Practice__ | Every student's online practice scores: the best result of each exercise on each worksheet, with XP and paused runs | Three views (Overview, Students, Scores), filters, swappable charts, optional columns, CSV export. See [Practice tab](#practice-tab) |
+| 🎓 __Classes__ | The viewer's classes with school, teacher, student count | Create, edit (name, form, teacher), delete (admins+), manage members (add students of the class's school, remove), copy or reset the class's join link; a class's "View data" opens the Usage tab filtered to it |
+| 👥 __Users__ | Everyone in reach, with role, school, classes, last active | Inline role dropdown (super-admin: any role; admin: teacher/student), school assignment, multi-class editing, ban/unban (banning signs the user out at once and blocks sign-in), search and filters; a user's "View data" opens the Usage tab filtered to them |
+| 🏫 __Schools__ | Schools with their email domains, monthly credit grant, user and class counts (super-admin) | Create, edit, delete; a listed domain places users in the school at sign-in; a grant raise tops members up at once, a lowering waits for the 1st |
+| 💰 __Usage__ | In-scope sessions with school/class/audience filters | Search; sort; the session's title opens the full discussion (transcript, notes, audio). A teacher is sent no credit or cost figures at all |
+| 🎮 __Practice__ | The online practice scores of in-scope students | As described below, plus a Class filter and a Students/Teachers switch |
+| 🛒 __Purchases__ | Stripe purchases plus the monthly credit ledger (super-admin) | Grants name the school when a school's grant applies |
+| 🔑 __Sign-ins__ | All sign-in events (super-admin) | Sort by user or date |
+
+### Class join links
+
+Every class has a code (shown in the Classes tab) giving a link like `/join/ABC123` — public like `/listen`: a signed-out visitor signs in there and returns to the link. Only accounts whose email domain the class's school lists can join; they join the school too if they had none. Anyone else is told to ask their teacher, and an admin's removal of a student from the school is never undone by the link.
+
+### Architecture
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│  Configuration                                                   │
+│  └─ ADMIN_EMAIL=you@example.com  (env var, super-admin)          │
+├──────────────────────────────────────────────────────────────────┤
+│  Auth Integration (src/lib/auth.ts)                              │
+│  └─ signIn callback: banned users are refused                    │
+│  └─ events.signIn: welcome credits → provisionUser (role +       │
+│     domain school) → monthly credit sync → sign_in_logs          │
+│  └─ jwt callback: records the session (user_sessions) whatever   │
+│     MAX_CONCURRENT_SESSIONS is, so a ban can end it              │
+├──────────────────────────────────────────────────────────────────┤
+│  Data (src/lib/db/)                                              │
+│  └─ staff.ts     role, sign-in provisioning, Users listing,      │
+│  │               the header's viewer summary                     │
+│  └─ scope.ts     canManageUser / canEditClass / sessionScope …   │
+│  └─ schools.ts   CRUD, email-domain matching                     │
+│  └─ classes.ts   CRUD, membership, join codes, /join rules       │
+│  └─ credits.ts   monthly grant = max(school grant, env grant)    │
+├──────────────────────────────────────────────────────────────────┤
+│  Server-side Guard (src/app/(app)/admin/layout.tsx)              │
+│  └─ auth() + role from the database → redirect students          │
+├──────────────────────────────────────────────────────────────────┤
+│  API Routes (src/app/api/admin/)                                 │
+│  └─ schools, users, classes (+members, available-students,       │
+│     join-code), discussions (+[id]), practice, purchases,        │
+│     sign-ins — every call re-checks role and scope               │
+├──────────────────────────────────────────────────────────────────┤
+│  Client Dashboard (src/components/admin/dashboard.tsx)           │
+│  └─ Tabs by role; Usage and Practice poll every 30 s             │
+│  └─ All dates displayed in Asia/Hong_Kong timezone               │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+### Key Files
+
+| File | Purpose |
+| --- | --- |
+| `src/lib/roles.ts` | The four roles and their labels |
+| `src/lib/admin.ts` | `isAdminEmail()` — parses `ADMIN_EMAIL` (super-admins) |
+| `src/lib/auth.ts` | Ban refusal, session recording, sign-in provisioning |
+| `src/lib/db/staff.ts` | `getStaffContext` / `getViewerSummary`, provisioning, the Users listing |
+| `src/lib/db/scope.ts` | The permission predicates and the session-scope SQL |
+| `src/lib/db/schools.ts` | School CRUD, domain normalising and matching |
+| `src/lib/db/classes.ts` | Class CRUD, membership, join codes, the join rules |
+| `src/lib/db/credits.ts` | The monthly grant (school or env), top-ups, rollover |
+| `src/types/next-auth.d.ts` | Session/JWT carry `id` (+ session tracking fields) only |
+| `src/app/(app)/admin/layout.tsx` | Server-side staff guard |
+| `src/app/(app)/admin/page.tsx` | Reads the viewer, renders the dashboard |
+| `src/components/admin/dashboard.tsx` | The tab shell + the shared session dialog |
+| `src/components/join/join-class.tsx` | The join card on the public page |
+| `src/app/join/[code]/page.tsx` | The public join page |
 
 ### Practice tab
 
@@ -324,63 +396,6 @@ Reports how students are doing on the online practice games. It is built from wh
 
 On a large screen the bar holding the filters, the view switch and the actions stays in view while the page scrolls. The report is fetched whole and filtered in the browser, and polled every 30 s while the tab is on screen, as the Usage tab is. Its charts (`recharts`) load only when the tab is first opened, or hovered.
 
-### Architecture
-
-```
-┌──────────────────────────────────────────────────────────────────┐
-│  Configuration                                                   │
-│  └─ ADMIN_EMAIL=admin@a.com,admin@b.com  (env var)              │
-├──────────────────────────────────────────────────────────────────┤
-│  Auth Integration (src/lib/auth.ts)                              │
-│  └─ JWT callback: token.isAdmin = isAdminEmail(user.email)      │
-│  └─ Session callback: session.user.isAdmin = token.isAdmin      │
-│  └─ signIn event: INSERT INTO sign_in_logs (userId, provider)   │
-├──────────────────────────────────────────────────────────────────┤
-│  Server-side Guard (src/app/(app)/admin/layout.tsx)              │
-│  └─ auth() + isAdminEmail() → redirect to /discuss if !admin    │
-├──────────────────────────────────────────────────────────────────┤
-│  API Routes (src/app/api/admin/)                                 │
-│  ├─ /discussions  GET  → all sessions joined with users          │
-│  │   └─ Query params: sortBy, sortOrder, q (search)             │
-│  ├─ /purchases    GET  → all purchases joined with users         │
-│  │   └─ Query params: sortBy, sortOrder                          │
-│  ├─ /sign-ins     GET  → all sign_in_logs joined with users     │
-│      └─ Query params: sortBy, sortOrder                          │
-│  └─ /practice      GET  → every worksheet's scores, XP and       │
-│      └─ paused runs; filtered and charted in the browser         │
-├──────────────────────────────────────────────────────────────────┤
-│  Client Dashboard (src/app/(app)/admin/page.tsx)                 │
-│  └─ Tabs: Usage | Purchases | Sign-ins | Practice                │
-│  └─ Server-side sorting via API query params                     │
-│  └─ Client-side search input (Usage tab)                         │
-│  └─ Practice tab: src/components/admin/, loaded when opened      │
-│  └─ All dates displayed in Asia/Hong_Kong timezone               │
-├──────────────────────────────────────────────────────────────────┤
-│  Database                                                        │
-│  └─ sign_in_logs table (id, userId, provider, createdAt)         │
-│  └─ Populated by NextAuth signIn event on every authentication   │
-└──────────────────────────────────────────────────────────────────┘
-```
-
-### Key Files
-
-| File | Purpose |
-| --- | --- |
-| `src/lib/admin.ts` | `isAdminEmail()` — parses `ADMIN_EMAIL` env var |
-| `src/lib/auth.ts` | Injects `isAdmin` into JWT/session; logs sign-ins to `sign_in_logs` |
-| `src/types/next-auth.d.ts` | TypeScript augmentation for `isAdmin` on session/JWT types |
-| `src/app/(app)/admin/layout.tsx` | Server-side admin guard |
-| `src/app/(app)/admin/page.tsx` | Admin dashboard UI (4 tabs) |
-| `src/app/api/admin/discussions/route.ts` | All users' discussions API |
-| `src/app/api/admin/purchases/route.ts` | All users' purchases API |
-| `src/app/api/admin/sign-ins/route.ts` | All sign-in logs API |
-| `src/app/api/admin/practice/route.ts` | Every stored worksheet's scores, XP and paused runs for the Practice tab |
-| `src/lib/worksheet/report.ts` | Reads stored worksheets into that report, checking each field; never the answers |
-| `src/lib/worksheet/report-stats.ts` | The report's filtering, headline numbers, bands, activity and rankings |
-| `src/components/admin/practice-report.tsx` | The Practice tab: filters, views, customisation and CSV export |
-| `src/components/admin/practice-overview.tsx` | The tab's charts (`recharts`) |
-| `src/components/layout/header.tsx` | Conditional "Dashboard" menu item |
-
 ---
 
 ## Credits & Payment System
@@ -388,25 +403,28 @@ On a large screen the bar holding the filters, the view switch and the actions s
 | Aspect | Details |
 | --- | --- |
 | 🎁 __Welcome Credits__ | 20 free credits on first sign-in |
-| 🗓️ __Monthly Credits__ | Fixed grant for special-access users at the start of each month (see below) |
+| 🗓️ __Monthly Credits__ | A grant at the start of each month: a school's monthly credits for its members, or the special-access env grant — the larger of the two applies (see below) |
 | 💰 __Cost per Generation__ | 10 credits per discussion |
 | 🔑 __Own API Key__ | Bring your own OpenAI-compatible key to bypass credit charges |
 | 💳 __Stripe Payments__ | One-time purchases in HKD (card, Alipay, WeChat Pay) |
 | 📊 __Two Plans__ | Configurable Plan A & Plan B with different credit amounts |
 
-### Monthly Credits (Special Access)
+### Monthly Credits
 
-Users who sign in with a matching email address or domain receive a fixed number of credits at the beginning of every month.
+A member of a school whose `monthlyCredits` is set, or a user whose email/domain matches `SPECIAL_ACCESS_EMAILS`, receives the grant at the beginning of every month — whichever is larger.
 
 | Aspect | Details |
 | --- | --- |
-| 👥 __Who__ | Emails/domains listed in `SPECIAL_ACCESS_EMAILS` — e.g. `student@school.edu.hk,school.edu.hk,@edu.hk` (an entry without `@` is a domain; exact email entries must match fully) |
-| 💰 __How many__ | `SPECIAL_MONTHLY_CREDITS` per user per month |
+| 🏫 __School grant__ | `schools.monthlyCredits` (edited in the dashboard's Schools tab) — every member of the school receives it, whatever their role |
+| 👥 __Special-access grant__ | Emails/domains listed in `SPECIAL_ACCESS_EMAILS` — e.g. `student@school.edu.hk,school.edu.hk,@edu.hk` (an entry without `@` is a domain; exact email entries must match fully) |
+| 💰 __How many__ | The larger of the school's grant and `SPECIAL_MONTHLY_CREDITS`, so nobody loses credits when a school is created for their domain |
 | 📅 __When__ | Granted on the first sign-in of each month (Hong Kong time), or on the user's next visit if their session spans the month boundary — no cron job needed |
+| ⬆️ __Raising a grant__ | Tops members up at once (on their next visit, or immediately when the Schools tab saves); joining a school mid-month grants it too |
+| ⬇️ __Lowering a grant__ | Takes effect on the 1st; nothing is clawed back |
 | ♻️ __Reset__ | Unused monthly credits are discarded at the start of the next month; they never carry over |
 | 🥇 __Spent first__ | Generations consume monthly credits before welcome/purchased credits, so paid credits are never lost |
 | 🔁 __Refunds__ | Refunded credits return to the pool they were taken from |
-| 🧾 __Ledger__ | Grants and expiries appear in the Purchase History tab on the Credits page |
+| 🧾 __Ledger__ | Grants and expiries appear in the Purchase History tab on the Credits page and the dashboard's Purchases tab, naming the school when its grant applies |
 | 📝 __Changing the list__ | Evaluated at each monthly reset: a newly listed email is granted at its next sign-in; a removed one stops receiving grants the next month (that month's remaining credits are kept) |
 | 💳 __Purchased credits__ | Unaffected by the monthly reset — they carry forward as usual |
 
@@ -528,6 +546,7 @@ src/
 │   ├── providers.tsx             # Client providers (Session, API Key, Credits, PWA, Toaster)
 │   ├── settings-dialog.tsx       # Settings dialog
 │   ├── sign-in.tsx               # Sign-in component
+│   ├── join/                   # The /join/[code] join card
 │   ├── discuss/                # Core discussion feature components
 │   │   ├── audio-player.tsx    # Audio playback with transcript sync
 │   │   ├── file-upload.tsx     # File upload (PDF, DOCX, images)
@@ -535,20 +554,22 @@ src/
 │   │   └── transcript-display.tsx # Dialogue transcript renderer
 │   ├── landing/                # Landing/marketing page
 │   ├── layout/                 # Header, footer
-│   ├── admin/                 # Admin dashboard's Practice tab (filters, charts, tables)
+│   ├── admin/                 # Staff dashboard tabs (schools, classes, users, usage, practice, …)
 │   └── ui/                     # Shadcn UI primitives
 ├── hooks/                      # React Context hooks (API key, credits)
 ├── lib/
 │   ├── ai/                     # AI dialogue generation + prompts + schemas
 │   ├── audio-ttl.ts            # Audio TTL configuration
-│   ├── db/                     # Drizzle ORM setup + schema + queries
+│   ├── db/                     # Drizzle ORM setup + schema + queries (staff.ts, scope.ts, schools.ts, classes.ts)
 │   ├── export/                 # DOCX export
 │   ├── file-processing/        # PDF, DOCX, image OCR processing
-│   ├── worksheet/              # Worksheets, online practice scoring, the admin practice report
+│   ├── worksheet/              # Worksheets, online practice scoring, the practice report
 │   ├── pdf-client.ts           # Client-side PDF processing
 │   ├── tts/                    # Text-to-speech generation
 │   ├── auth.ts                 # NextAuth v5 configuration
-│   ├── admin.ts                # Admin email validation helper
+│   ├── roles.ts                # The user roles (super-admin/admin/teacher/student)
+│   ├── admin.ts                # ADMIN_EMAIL → super-admin resolution
+│   ├── api-staff.ts            # Staff API guard: session → role + scope from the database
 │   ├── special-access.ts       # SPECIAL_ACCESS_EMAILS matching + monthly grant amount
 │   ├── stripe.ts               # Stripe client + plan definitions
 │   └── utils.ts                # Utility functions (cn)
@@ -575,10 +596,22 @@ src/
 | `/api/user/api-key` | GET/PUT | Manage user API key |
 | `/api/user/credits` | GET | Get credit balance (total + monthly portion) |
 | `/api/user/purchases` | GET | Get purchase history |
-| `/api/admin/discussions` | GET | All users' discussions (admin only) |
-| `/api/admin/purchases` | GET | All users' purchases + monthly credit ledger (admin only) |
-| `/api/admin/sign-ins` | GET | All sign-in logs (admin only) |
-| `/api/admin/practice` | GET | Every stored worksheet's best scores, XP and paused runs (admin only) |
+| `/api/admin/discussions` | GET | In-scope discussions for the Usage tab (staff; teachers get no cost figures) |
+| `/api/admin/discussions/[id]` | GET | One session's full content for the detail dialog (scope-checked) |
+| `/api/admin/purchases` | GET | All purchases + monthly credit ledger (super-admin) |
+| `/api/admin/sign-ins` | GET | All sign-in logs (super-admin) |
+| `/api/admin/practice` | GET | The practice report: in-scope users + every stored worksheet's best scores, XP and paused runs |
+| `/api/admin/schools` | GET/POST | List or create schools (super-admin) |
+| `/api/admin/schools/[id]` | PATCH/DELETE | Rename, set domains or the monthly credit grant; delete (super-admin) |
+| `/api/admin/users` | GET | The Users tab's rows (super-admin, admin) |
+| `/api/admin/users/[id]` | PATCH | Change role, school or banned flag |
+| `/api/admin/users/[id]/classes` | PUT | Set the student's classes |
+| `/api/admin/classes` | GET/POST | List in-scope classes / create one |
+| `/api/admin/classes/[id]` | GET/PATCH/DELETE | Class detail, edit, delete |
+| `/api/admin/classes/[id]/members` | GET/POST/DELETE | List, add, remove students |
+| `/api/admin/classes/[id]/available-students` | GET | Students of the class's school not in it yet |
+| `/api/admin/classes/[id]/join-code` | POST | Reset the join code |
+| `/api/classes/join` | GET/POST | The `/join/[code]` link: preview and join |
 | `/api/public/session` | GET | Get session by access code (public) |
 | `/api/public/audio` | GET | Serve audio by access code (public) |
 | `/api/cron/cleanup-audio` | POST | Cleanup expired audio files and ended sign-in sessions |
@@ -606,8 +639,8 @@ See [`.env.example`](.env.example) for the full list. Key variables:
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
 | `AUDIO_TTL_DAYS` | Audio file retention period (default: 365) |
 | `CRON_SECRET` | Secret for cron job endpoints |
-| `ADMIN_EMAIL` | Comma-separated admin email addresses |
-| `SPECIAL_ACCESS_EMAILS` | Comma-separated emails/domains granted monthly credits (optional) |
+| `ADMIN_EMAIL` | Comma-separated super-admin email addresses |
+| `SPECIAL_ACCESS_EMAILS` | Comma-separated emails/domains granted monthly credits (optional; a school's own `monthlyCredits` is the alternative and the larger of the two applies) |
 | `SPECIAL_MONTHLY_CREDITS` | Credits granted monthly to those users; `0` disables (default: 0) |
 | `NEXTAUTH_URL` | App URL for auth callbacks |
 

@@ -154,8 +154,6 @@ function signedIn(sub: string, extra: Record<string, unknown> = {}): SessionClai
     picture: null,
     sub,
     id: sub,
-    isAdmin: false,
-    isSpecialAccess: false,
     sessionStartedAt: Date.now(),
     ...extra,
   };
@@ -182,8 +180,10 @@ const sessionIds = async (userId: string) =>
   ).map((row) => row.id);
 
 describe.each([2, 1, 0])("MAX_CONCURRENT_SESSIONS = %i", (limit) => {
-  const tracked = limit > 0;
-  // A token whose session row has gone: only meaningful when sessions are tracked.
+  // Every sign-in is recorded now, whatever the limit: a ban or a role change
+  // must be able to end a session. The limit only decides whether signing in
+  // past it ends the oldest sessions.
+  const prunes = limit > 0;
   const register = (userId: string, startedAt = Date.now(), maxSessions = limit || 2) =>
     registerUserSession({
       userId,
@@ -218,13 +218,12 @@ describe.each([2, 1, 0])("MAX_CONCURRENT_SESSIONS = %i", (limit) => {
     expect(first.status).toBe(302);
     expect(first.location).toBe(`${BASE}/discuss`);
     expect(tokenExchanges).toBe(1);
-    expect(first.claims).toMatchObject({ sub: expect.any(String), isAdmin: false });
+    expect(first.claims).toMatchObject({ sub: expect.any(String), id: expect.any(String) });
     expect(first.claims!.sessionStartedAt).toBeTypeOf("number");
     expect(Math.abs(Date.now() - (first.claims!.sessionStartedAt as number))).toBeLessThan(30_000);
-    expect(typeof first.claims!.sessionId).toBe(tracked ? "string" : "undefined");
+    expect(typeof first.claims!.sessionId).toBe("string");
 
     const userId = first.claims!.sub;
-    if (!tracked) return expect(await sessionIds(userId)).toEqual([]);
     const [row] = await pg.db.select().from(schema.userSessions).where(eq(schema.userSessions.userId, userId));
     expect(row.id).toBe(first.claims!.sessionId);
     expect(row.createdAt.getTime()).toBe(first.claims!.sessionStartedAt);
@@ -237,6 +236,9 @@ describe.each([2, 1, 0])("MAX_CONCURRENT_SESSIONS = %i", (limit) => {
 
     const users = await pg.db.select().from(schema.users).where(eq(schema.users.email, "student@example.com"));
     expect(users.map((u) => u.id)).toEqual([userId]);
+    // A new user is a student until an admin says otherwise.
+    expect(users[0].role).toBe("student");
+    expect(users[0].banned).toBe(false);
     const accounts = await pg.db.select().from(schema.accounts).where(eq(schema.accounts.userId, userId));
     expect(accounts.map((a) => a.provider)).toEqual(["google"]);
     const credits = await pg.db.select().from(schema.credits).where(eq(schema.credits.userId, userId));
@@ -258,10 +260,11 @@ describe.each([2, 1, 0])("MAX_CONCURRENT_SESSIONS = %i", (limit) => {
     const second = await signInAs("google-1", "student@example.com");
 
     expect(second.claims!.sub).toBe(first.claims!.sub);
-    if (tracked) expect(second.claims!.sessionId).not.toBe(first.claims!.sessionId);
-    if (!tracked) {
+    expect(second.claims!.sessionId).not.toBe(first.claims!.sessionId);
+    if (!prunes) {
+      // No limit: every earlier session survives.
       expect((await readSession(first.token)).body?.user?.id).toBe(first.claims!.sub);
-      return expect(await sessionIds(first.claims!.sub)).toEqual([]);
+      return expect(await sessionIds(first.claims!.sub)).toHaveLength(2);
     }
     // With a limit of 2 the first session is still one of the two newest.
     const firstAfterSecond = await readSession(first.token);
@@ -270,7 +273,8 @@ describe.each([2, 1, 0])("MAX_CONCURRENT_SESSIONS = %i", (limit) => {
 
     const third = await signInAs("google-1", "student@example.com");
     const userId = first.claims!.sub;
-    expect((await sessionIds(userId)).slice(-limit)).toEqual(
+    const ids = await sessionIds(userId);
+    expect(ids.slice(-limit)).toEqual(
       (limit === 2 ? [second, third] : [third]).map((s) => s.claims!.sessionId)
     );
     expect((await readSession(third.token)).body?.user?.id).toBe(userId);
@@ -289,11 +293,9 @@ describe.each([2, 1, 0])("MAX_CONCURRENT_SESSIONS = %i", (limit) => {
     expect(again.token).not.toBe(first.token);
     expect(again.claims!.sessionStartedAt).not.toBe(first.claims!.sessionStartedAt);
     expect((await readSession(again.token)).body?.user?.id).toBe(first.claims!.sub);
-    if (tracked) {
-      const ids = await sessionIds(first.claims!.sub);
-      expect(ids).toContain(again.claims!.sessionId);
-      expect(ids.length).toBeLessThanOrEqual(limit);
-    }
+    const ids = await sessionIds(first.claims!.sub);
+    expect(ids).toContain(again.claims!.sessionId);
+    if (prunes) expect(ids.length).toBeLessThanOrEqual(limit);
   });
 
   test("another Google account is another user, with their own sessions", async () => {
@@ -301,7 +303,7 @@ describe.each([2, 1, 0])("MAX_CONCURRENT_SESSIONS = %i", (limit) => {
     const other = await signInAs("google-2", "teacher@example.com");
 
     expect(other.claims!.sub).not.toBe(claims!.sub);
-    expect(await sessionIds(other.claims!.sub)).toHaveLength(tracked ? 1 : 0);
+    expect(await sessionIds(other.claims!.sub)).toHaveLength(1);
   });
 
   test("a token from before sessions were tracked is ended", async () => {
@@ -321,14 +323,14 @@ describe.each([2, 1, 0])("MAX_CONCURRENT_SESSIONS = %i", (limit) => {
     expect(ended(result)).toBe(true);
   });
 
-  test.skipIf(!tracked)("a session that was never recorded is ended", async () => {
+  test("a session that was never recorded is ended", async () => {
     const claims = signedIn(randomUUID());
     expect(ended(await readSession(await tokenFor(claims)))).toBe(true); // no session id at all
     const unknown = signedIn(randomUUID(), { sessionId: randomUUID() });
     expect(ended(await readSession(await tokenFor(unknown)))).toBe(true);
   });
 
-  test.skipIf(!tracked)("a session survives a failed lookup: a database blip must not sign everyone out", async () => {
+  test("a session survives a failed lookup: a database blip must not sign everyone out", async () => {
     const startedAt = Date.now();
     const userId = randomUUID();
     await pg.db.insert(schema.users).values({ id: userId, email: "a@example.com" });
@@ -347,7 +349,7 @@ describe.each([2, 1, 0])("MAX_CONCURRENT_SESSIONS = %i", (limit) => {
     }
   });
 
-  test.skipIf(!tracked)("signing out deletes the session", async () => {
+  test("signing out deletes the session", async () => {
     const startedAt = Date.now();
     const userId = randomUUID();
     await pg.db.insert(schema.users).values({ id: userId, email: "a@example.com" });
@@ -374,7 +376,7 @@ describe.each([2, 1, 0])("MAX_CONCURRENT_SESSIONS = %i", (limit) => {
     expect(response.headers.getSetCookie().some((c) => new RegExp(`^${COOKIE}=;`).test(c))).toBe(true);
   });
 
-  test.skipIf(!tracked)("without the session table, signing in fails loudly and sets no session", async () => {
+  test("without the session table, signing in fails loudly and sets no session", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(console, "debug").mockImplementation(() => {});
     await pg.client.exec(`DROP TABLE "user_sessions"`);
@@ -398,5 +400,84 @@ describe.each([2, 1, 0])("MAX_CONCURRENT_SESSIONS = %i", (limit) => {
     const retry = await signInAs("google-3", "late@example.com");
     expect(retry.location).toBe(`${BASE}/discuss`);
     expect((await readSession(retry.token)).body?.user?.id).toBe(retry.claims!.sub);
+  });
+
+  test("signing in with an email domain a school lists places the user in that school", async () => {
+    const schoolId = randomUUID();
+    await pg.db.insert(schema.schools).values({
+      id: schoolId,
+      name: "St. Mary's College",
+      domains: ["saintmary.edu.hk"],
+    });
+
+    const { claims } = await signInAs("google-9", "anyone@saintmary.edu.hk");
+    const [user] = await pg.db.select().from(schema.users).where(eq(schema.users.id, claims!.sub));
+    expect(user.schoolId).toBe(schoolId);
+    expect(user.schoolManuallyRemoved).toBe(false);
+    expect(user.role).toBe("student");
+  });
+
+  test("signing in with an unlisted domain leaves the user without a school", async () => {
+    const { claims } = await signInAs("google-9", "anyone@gmail.com");
+    const [user] = await pg.db.select().from(schema.users).where(eq(schema.users.id, claims!.sub));
+    expect(user.schoolId).toBeNull();
+  });
+
+  test("an admin's removal sticks: the domain does not put the user back", async () => {
+    const schoolId = randomUUID();
+    await pg.db.insert(schema.schools).values({
+      id: schoolId,
+      name: "St. Mary's College",
+      domains: ["saintmary.edu.hk"],
+    });
+    const { claims } = await signInAs("google-9", "anyone@saintmary.edu.hk");
+    expect(
+      (
+        await pg.db
+          .select({ schoolId: schema.users.schoolId })
+          .from(schema.users)
+          .where(eq(schema.users.id, claims!.sub))
+      )[0].schoolId
+    ).toBe(schoolId);
+
+    // What the admin's "remove from school" does.
+    await pg.db
+      .update(schema.users)
+      .set({ schoolId: null, schoolManuallyRemoved: true })
+      .where(eq(schema.users.id, claims!.sub));
+
+    const again = await signInAs("google-9", "anyone@saintmary.edu.hk");
+    expect(again.location).toBe(`${BASE}/discuss`);
+    const [user] = await pg.db.select().from(schema.users).where(eq(schema.users.id, claims!.sub));
+    expect(user.schoolId).toBeNull();
+    expect(user.schoolManuallyRemoved).toBe(true);
+  });
+
+  test("an ADMIN_EMAIL user signs in as a super-admin", async () => {
+    vi.stubEnv("ADMIN_EMAIL", "boss@example.com");
+    vi.resetModules();
+    auth = await import("@/lib/auth");
+
+    const { claims } = await signInAs("google-4", "boss@example.com");
+    const [user] = await pg.db.select().from(schema.users).where(eq(schema.users.id, claims!.sub));
+    expect(user.role).toBe("super-admin");
+  });
+
+  test("a banned user is refused at sign-in and their session ends", async () => {
+    const first = await signInAs("google-5", "banned@example.com");
+    const userId = first.claims!.sub;
+    expect((await readSession(first.token)).body?.user?.id).toBe(userId);
+
+    // What the dashboard's Ban action does: the flag plus ending the sessions.
+    await pg.db.update(schema.users).set({ banned: true }).where(eq(schema.users.id, userId));
+    await pg.db.delete(schema.userSessions).where(eq(schema.userSessions.userId, userId));
+
+    const result = await readSession(first.token);
+    expect(ended(result)).toBe(true);
+
+    const retry = await signInAs("google-5", "banned@example.com");
+    expect(retry.location).not.toBe(`${BASE}/discuss`);
+    expect(retry.location).toMatch(/\/auth\/error\?error=/);
+    expect(retry.token).toBeUndefined();
   });
 });

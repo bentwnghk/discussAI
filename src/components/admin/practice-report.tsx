@@ -55,6 +55,7 @@ import {
   RANGE_OPTIONS,
   activeFilterCount,
   filterWorksheets,
+  filterWorksheetsByOwner,
   formatHktTime,
   hktDay,
   lastActivity,
@@ -200,9 +201,14 @@ interface PracticeReportProps {
   onRetry: () => void;
   /** Opens the discussion behind a session, as the Usage tab does. */
   onOpenSession: (sessionId: string) => void;
+  /**
+   * False for a teacher: the tutor-credit figures are not in their data, so
+   * the column and the drawer line are hidden rather than showing zeros.
+   */
+  canSeeCosts?: boolean;
 }
 
-/** The Practice tab: every student's online practice scores, filtered, charted and drilled into. */
+/** The Practice tab: every in-scope student's online practice scores, filtered, charted and drilled into. */
 export default function PracticeReport({
   report,
   loading,
@@ -210,6 +216,7 @@ export default function PracticeReport({
   updatedAt,
   onRetry,
   onOpenSession,
+  canSeeCosts = true,
 }: PracticeReportProps) {
   const [view, setView] = useState<View>("overview");
   const [filters, setFilters] = useState<PracticeFilters>(DEFAULT_FILTERS);
@@ -231,12 +238,36 @@ export default function PracticeReport({
   const now = updatedAt ?? mountedAt;
 
   const all = report?.worksheets ?? NO_WORKSHEETS;
+  const users = useMemo(() => report?.users ?? [], [report]);
   const narrowing = activeFilterCount(filters) > 0;
+
+  /** The classes in scope, for the class filter. */
+  const classOptions = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const user of users) {
+      for (const c of user.classes) {
+        if (!byId.has(c.id)) byId.set(c.id, c.name);
+      }
+    }
+    return [...byId.entries()].map(([id, name]) => ({ id, name }));
+  }, [users]);
 
   /* The data, filtered once for every view ---------------------------------- */
 
-  const worksheets = useMemo(() => filterWorksheets(all, filters), [all, filters]);
-  const rows = useMemo(() => scoreRowsIn(worksheets, filters, now), [worksheets, filters, now]);
+  // Who owns what narrows first (class, audience), then the worksheet's own
+  // filters (search, version, exercises, period).
+  const ownerNarrowed = useMemo(
+    () => filterWorksheetsByOwner(all, filters, users),
+    [all, filters, users]
+  );
+  const worksheets = useMemo(
+    () => filterWorksheets(ownerNarrowed, filters),
+    [ownerNarrowed, filters]
+  );
+  const rows = useMemo(
+    () => scoreRowsIn(ownerNarrowed, filters, now),
+    [ownerNarrowed, filters, now]
+  );
   // By the ranking of the moment, which the Overview's top list and the drawer look things up in.
   const rankedBy = isMetric(studentSort.key) ? studentSort.key : "average";
   const ranked = useMemo(() => rankStudents(rows, worksheets, rankedBy), [rows, worksheets, rankedBy]);
@@ -257,6 +288,12 @@ export default function PracticeReport({
     const parts: string[] = [];
     const period = rangeLabel(filters);
     if (period) parts.push(period);
+    if (filters.classId) {
+      parts.push(`class ${classOptions.find((c) => c.id === filters.classId)?.name ?? ""}`.trimEnd());
+    }
+    if (filters.audience !== "all") {
+      parts.push(filters.audience === "students" ? "students" : "teachers");
+    }
     if (filters.levels.length > 0) {
       parts.push(filters.levels.map((level) => LEVEL_LABEL[level]).join(" and "));
     }
@@ -266,11 +303,20 @@ export default function PracticeReport({
     const search = filters.search.trim();
     if (search) parts.push(`search “${search}”`);
     return parts.length > 0 ? parts.join(", ") : null;
-  }, [filters]);
+  }, [filters, classOptions]);
 
   /* The drawers ------------------------------------------------------------ */
 
   const student = ranked.find((stats) => stats.userId === studentPanel.id) ?? null;
+  // Without costs in the data, the column and its CSV export stay out too.
+  const studentColumns = useMemo(
+    () => (canSeeCosts ? STUDENT_COLUMNS : STUDENT_COLUMNS.filter((c) => c.id !== "credits")),
+    [canSeeCosts]
+  );
+  const shownStudentColumns = useMemo(
+    () => options.studentColumns.filter((id) => studentColumns.some((c) => c.id === id)),
+    [options.studentColumns, studentColumns]
+  );
   const studentWorksheets = useMemo(
     () =>
       worksheets
@@ -306,7 +352,7 @@ export default function PracticeReport({
     const count = kind === "students" ? sortedStudents.length : sortedRows.length;
     const csv =
       kind === "students"
-        ? studentsCsv(sortedStudents, options.studentColumns)
+        ? studentsCsv(sortedStudents, shownStudentColumns)
         : scoresCsv(sortedRows, options.scoreColumns);
     const noun =
       kind === "students"
@@ -455,6 +501,41 @@ export default function PracticeReport({
                 />
               </div>
             )}
+            {classOptions.length > 0 && (
+              <Select
+                value={filters.classId}
+                onValueChange={(value) => patch({ classId: value ?? "" })}
+              >
+                <SelectTrigger className="w-[150px]" aria-label="Class">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">All Classes</SelectItem>
+                  {classOptions.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {canSeeCosts && (
+              <Select
+                value={filters.audience}
+                onValueChange={(value) =>
+                  patch({ audience: (value ?? "all") as PracticeFilters["audience"] })
+                }
+              >
+                <SelectTrigger className="w-[130px]" aria-label="Who">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Students &amp; teachers</SelectItem>
+                  <SelectItem value="students">Students</SelectItem>
+                  <SelectItem value="teachers">Teachers</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <Segmented label="View" value={view} onChange={setView} options={VIEWS} />
               {view !== "overview" && (
@@ -564,7 +645,7 @@ export default function PracticeReport({
               <StudentsTable
                 key={JSON.stringify([filters, studentSort])}
                 students={sortedStudents}
-                columns={options.studentColumns}
+                columns={shownStudentColumns}
                 density={options.density}
                 sort={studentSort}
                 onSort={setStudentSort}
@@ -599,6 +680,7 @@ export default function PracticeReport({
         student={student}
         worksheets={studentWorksheets}
         scope={scope}
+        canSeeCosts={canSeeCosts}
         onClose={() => studentPanel.hide(studentPanel.id ?? "")}
         onClosed={studentPanel.forget}
         onOpenSession={sessionPanel.show}
@@ -645,8 +727,8 @@ export default function PracticeReport({
             </section>
             <ColumnList
               table="Students table"
-              columns={STUDENT_COLUMNS}
-              shown={options.studentColumns}
+              columns={studentColumns}
+              shown={shownStudentColumns}
               onToggle={(studentColumns) => updateOptions({ studentColumns })}
             />
             <ColumnList

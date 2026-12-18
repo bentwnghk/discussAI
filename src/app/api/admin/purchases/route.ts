@@ -1,17 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { isAdminEmail } from "@/lib/admin";
+import { guard } from "@/lib/api-staff";
 import { db } from "@/lib/db";
 import { purchases, users, creditTransactions } from "@/lib/db/schema";
 import { desc, asc, sql, inArray } from "drizzle-orm";
 
 export async function GET(req: NextRequest) {
-  try {
-    const session = await auth();
-    if (!session?.user?.id || !isAdminEmail(session.user.email)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+  const gate = await guard("super-admin");
+  if (gate.response) return gate.response;
 
+  try {
     const { searchParams } = new URL(req.url);
     const sortBy = searchParams.get("sortBy") || "createdAt";
     const sortOrder = searchParams.get("sortOrder") || "desc";

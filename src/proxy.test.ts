@@ -137,7 +137,7 @@ describe("proxy", () => {
   });
 
   test("public pages stay reachable signed out", async () => {
-    for (const path of ["/", "/listen", "/login"]) {
+    for (const path of ["/", "/listen", "/join/AB2CD3EF", "/login"]) {
       expect((await visit(path)).status).toBe(200);
     }
   });
@@ -177,7 +177,7 @@ describe("proxy when Auth.js is misconfigured", () => {
   });
 
   test("public pages still render", async () => {
-    for (const path of ["/", "/listen", "/login"]) {
+    for (const path of ["/", "/listen", "/join/AB2CD3EF", "/login"]) {
       expect((await visit(path)).status).toBe(200);
     }
   });

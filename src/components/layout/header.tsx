@@ -17,11 +17,25 @@ import { SettingsDialog } from "@/components/settings-dialog";
 import { Settings, LogOut, Users, User, History, LogIn, Coins, ShieldCheck, Sparkles } from "lucide-react";
 import { useCredits } from "@/hooks/use-credits";
 import { formatCredits } from "@/lib/utils";
+import type { ViewerSummary } from "@/lib/db/staff";
+import { isStaffRole } from "@/lib/roles";
+import { classLabel } from "@/components/admin/labels";
 
-export function Header() {
+interface HeaderProps {
+  /**
+   * The signed-in user's role and memberships, read from the database by the
+   * root layout — never from the session cookie, so a role change shows on
+   * the next page load. Null for a signed-out visitor.
+   */
+  viewer: ViewerSummary | null;
+}
+
+export function Header({ viewer }: HeaderProps) {
   const { data: session } = useSession();
   const { balance } = useCredits();
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const staff = isStaffRole(viewer?.role);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -78,7 +92,7 @@ export function Header() {
               <DropdownMenuContent align="end" className="min-w-[16rem]">
                 <div className="flex items-center gap-2 px-2 py-1.5 text-sm font-medium">
                   <span className="truncate">{session.user.name}</span>
-                  {session.user.isSpecialAccess && (
+                  {viewer?.subscriber && (
                     <Badge
                       variant="secondary"
                       className="shrink-0 gap-1 border-amber-300/60 bg-amber-100 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300"
@@ -91,6 +105,16 @@ export function Header() {
                 <div className="px-2 py-1.5 text-xs text-muted-foreground">
                   {session.user.email}
                 </div>
+                {viewer?.schoolName && (
+                  <div className="px-2 pb-1.5 text-xs text-muted-foreground">
+                    {viewer.schoolName}
+                    {viewer.classes.length > 0 && (
+                      <span className="block truncate">
+                        {viewer.classes.map(classLabel).join(", ")}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="md:hidden font-heading">
                   <Link href="/discuss" className="flex items-center w-full">
@@ -117,7 +141,7 @@ export function Header() {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator className="md:hidden" />
-                {(session.user as typeof session.user & { isAdmin?: boolean }).isAdmin && (
+                {staff && (
                   <DropdownMenuItem className="font-heading">
                     <Link href="/admin" className="flex items-center w-full">
                       <ShieldCheck className="mr-2 h-4 w-4" />
@@ -125,9 +149,7 @@ export function Header() {
                     </Link>
                   </DropdownMenuItem>
                 )}
-                {(session.user as typeof session.user & { isAdmin?: boolean }).isAdmin && (
-                  <DropdownMenuSeparator />
-                )}
+                {staff && <DropdownMenuSeparator />}
                 <DropdownMenuItem className="font-heading" onClick={() => setSettingsOpen(true)}>
                   <Settings className="mr-2 h-4 w-4" />
                   Settings

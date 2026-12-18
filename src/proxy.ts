@@ -28,7 +28,9 @@ export default auth((req) => {
     return NextResponse.next();
   }
 
-  if (!isSignedIn(req) && !isAuthPage && pathname !== "/" && !pathname.startsWith("/listen")) {
+  // Class join links are public: a signed-out visitor signs in right there and
+  // returns to the link, as on /listen.
+  if (!isSignedIn(req) && !isAuthPage && pathname !== "/" && !pathname.startsWith("/listen") && !pathname.startsWith("/join")) {
     // Both land on the landing page, where signing in starts: a session cookie
     // that NextAuth has just rejected (expired, or ended by a newer sign-in on
     // another device) with a reason, which the page then states, and a request

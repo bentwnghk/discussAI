@@ -1,5 +1,11 @@
 import { db } from "@/lib/db";
-import { credits, creditTransactions, purchases, users } from "@/lib/db/schema";
+import {
+  credits,
+  creditTransactions,
+  purchases,
+  schools,
+  users,
+} from "@/lib/db/schema";
 import { eq, sql, and, inArray } from "drizzle-orm";
 import { getSpecialMonthlyCredits, isSpecialAccessEmail } from "@/lib/special-access";
 
@@ -109,6 +115,7 @@ export interface CreditSummary {
 interface CreditsRow {
   balance: number;
   monthlyBalance: number;
+  monthlyGrant: number;
   monthlyPeriod: string | null;
   email: string;
 }
@@ -122,6 +129,7 @@ async function lockCreditsRow(
     .select({
       balance: credits.balance,
       monthlyBalance: credits.monthlyBalance,
+      monthlyGrant: credits.monthlyGrant,
       monthlyPeriod: credits.monthlyPeriod,
       email: users.email,
     })
@@ -132,11 +140,47 @@ async function lockCreditsRow(
   return row;
 }
 
+/** The app connection, or a transaction handle: both can run the reads below. */
+type Executor = typeof db | DbTransaction;
+
+/**
+ * The credits this user should hold for the current month: the larger of the
+ * school's `monthlyCredits` and the SPECIAL_ACCESS_EMAILS grant, so nobody
+ * loses credits when a school is created for their domain. `schoolName` is set
+ * when the school's grant is the one that wins, for the ledger description.
+ * `executor` must be the transaction's handle when called inside one — a
+ * global query would queue behind the open transaction on PGlite's single
+ * connection and deadlock.
+ */
+export async function resolveMonthlyGrant(
+  userId: string,
+  executor: Executor = db
+): Promise<{ amount: number; schoolName: string | null }> {
+  const [row] = await executor
+    .select({
+      email: users.email,
+      schoolCredits: schools.monthlyCredits,
+      schoolName: schools.name,
+    })
+    .from(users)
+    .leftJoin(schools, eq(users.schoolId, schools.id))
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  if (!row) return { amount: 0, schoolName: null };
+  const special = isSpecialAccessEmail(row.email) ? getSpecialMonthlyCredits() : 0;
+  const schoolCredits = row.schoolCredits ?? 0;
+  if (schoolCredits > special) {
+    return { amount: round1(schoolCredits), schoolName: row.schoolName };
+  }
+  return { amount: special, schoolName: null };
+}
+
 /**
  * Moves the user's monthly credits onto the current month: leftover credits from
- * the previous month are discarded (they never carry over) and the fixed grant
- * is added again for special-access users. Does nothing once the row is already
- * on the current month. Updates `row` to match. The row must be locked.
+ * the previous month are discarded (they never carry over) and this month's
+ * grant is added again. Does nothing once the row is already on the current
+ * month. Updates `row` to match. The row must be locked.
  */
 async function rolloverMonthlyCredits(
   tx: DbTransaction,
@@ -157,10 +201,15 @@ async function rolloverMonthlyCredits(
     });
   }
 
-  const granted = isSpecialAccessEmail(row.email) ? getSpecialMonthlyCredits() : 0;
+  const { amount: granted, schoolName } = await resolveMonthlyGrant(userId, tx);
   await tx
     .update(credits)
-    .set({ monthlyPeriod: period, monthlyBalance: granted, updatedAt: new Date() })
+    .set({
+      monthlyPeriod: period,
+      monthlyBalance: granted,
+      monthlyGrant: granted,
+      updatedAt: new Date(),
+    })
     .where(eq(credits.userId, userId));
 
   if (granted > 0) {
@@ -170,12 +219,78 @@ async function rolloverMonthlyCredits(
       monthlyAmount: granted,
       monthlyPeriod: period,
       type: "monthly_grant",
-      description: `Monthly credits for ${period}`,
+      description: schoolName
+        ? `Monthly credits for ${period} (${schoolName})`
+        : `Monthly credits for ${period}`,
     });
   }
 
   row.monthlyPeriod = period;
   row.monthlyBalance = granted;
+  row.monthlyGrant = granted;
+}
+
+/**
+ * Applies a grant change that is not a month rollover: a raise to the school's
+ * grant, or the user joining or leaving a school mid-month. A raise tops the
+ * difference up at once (the next balance read, deduction or sign-in runs
+ * this); a lowering waits for the 1st, so credits are never clawed back.
+ */
+export async function refreshMonthlyGrant(userId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const row = await lockCreditsRow(tx, userId);
+    if (!row) return;
+
+    const period = getCurrentMonthlyPeriod();
+    if (row.monthlyPeriod !== period) {
+      await rolloverMonthlyCredits(tx, userId, row);
+      return;
+    }
+
+    const { amount: target, schoolName } = await resolveMonthlyGrant(userId, tx);
+    const currentGrant = row.monthlyGrant;
+    if (target <= currentGrant) return;
+
+    const delta = round1(target - currentGrant);
+    await tx
+      .update(credits)
+      .set({
+        monthlyBalance: sql`${credits.monthlyBalance} + ${delta}`,
+        monthlyGrant: target,
+        updatedAt: new Date(),
+      })
+      .where(eq(credits.userId, userId));
+    row.monthlyBalance = round1(row.monthlyBalance + delta);
+    row.monthlyGrant = target;
+
+    await tx.insert(creditTransactions).values({
+      userId,
+      amount: delta,
+      monthlyAmount: delta,
+      monthlyPeriod: period,
+      type: "monthly_grant",
+      description: schoolName
+        ? `Monthly credits topped up (${schoolName})`
+        : "Monthly credits topped up",
+    });
+  });
+}
+
+/**
+ * Re-runs the grant for every member of a school, after its `monthlyCredits`
+ * changed. Raises land at once; lowerings are no-ops here and take effect at
+ * the next rollover.
+ */
+export async function applySchoolGrantChange(schoolId: string): Promise<void> {
+  const members = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.schoolId, schoolId));
+  for (const member of members) {
+    await refreshMonthlyGrant(member.id).catch((error) => {
+      console.error("School grant refresh error:", error);
+    });
+  }
 }
 
 /** Run on sign-in, so a new month's grant is in place before the user does anything else. */

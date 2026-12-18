@@ -4,6 +4,7 @@ import { Providers } from "@/components/providers";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { auth } from "@/lib/auth";
+import { getViewerSummary } from "@/lib/db/staff";
 import { getSessionIdleTimeoutMinutes } from "@/lib/session-security";
 import "./globals.css";
 
@@ -76,6 +77,9 @@ export default async function RootLayout({
   // on the first render, instead of starting as "loading" and then fetching
   // /api/auth/session from the client.
   const session = await auth();
+  // Role and memberships come from the database, not the cookie, so the header
+  // (and the dashboard link) reflect a role change on the next page load.
+  const viewer = session?.user?.id ? await getViewerSummary(session.user.id) : null;
 
   return (
     <html
@@ -85,7 +89,7 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <Providers session={session} idleTimeoutMinutes={getSessionIdleTimeoutMinutes()}>
-          <Header />
+          <Header viewer={viewer} />
           <main className="flex-1">{children}</main>
           <Footer />
         </Providers>

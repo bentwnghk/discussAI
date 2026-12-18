@@ -35,6 +35,24 @@ const best = (percent: number, playedAt: string) => ({
 
 /** Two students: Chan has two worksheets on one session, Lee one on another. */
 const REPORT: PracticeReport = {
+  users: [
+    {
+      id: "u-chan",
+      name: "Chan Tai Man",
+      email: "chan@example.com",
+      role: "student",
+      schoolId: null,
+      classes: [{ id: "class-4a", name: "4A" }],
+    },
+    {
+      id: "u-lee",
+      name: "Lee Siu Ling",
+      email: "lee@example.com",
+      role: "student",
+      schoolId: null,
+      classes: [{ id: "class-4a", name: "4A" }],
+    },
+  ],
   worksheets: [
     sheet({
       scores: {
@@ -433,7 +451,7 @@ describe("before there is anything to show", () => {
   });
 
   test("nothing has been practised yet", () => {
-    mount({ worksheets: [] });
+    mount({ users: [], worksheets: [] });
 
     expect(screen.getByText("No online practice yet")).toBeTruthy();
     expect(screen.queryByRole("searchbox")).toBeNull();

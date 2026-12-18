@@ -4,6 +4,7 @@ import { eq, and, desc, isNotNull, sql } from "drizzle-orm";
 import { getGenerationCost, getResponseCost } from "@/lib/db/credits";
 import { AUDIO_TTL_MS } from "@/lib/audio-ttl";
 import { levelsWithoutAudio } from "@/lib/audio-file";
+import { sessionScope, type StaffContext } from "@/lib/db/staff";
 import type {
   AdjustedVersions,
   DialogueItem,
@@ -92,12 +93,23 @@ export async function attributePracticeSpend(
 }
 
 /**
- * Every session that has a worksheet, with who owns it: what the admin practice
- * report is built from. The large text and JSON columns stay in the database,
- * as in the history list; `worksheets` is read whole because the scores, XP
- * and paused runs sit inside it.
+ * Every session that has a worksheet, with who owns it: what the dashboard's
+ * practice report is built from. The large text and JSON columns stay in the
+ * database, as in the history list; `worksheets` is read whole because the
+ * scores, XP and paused runs sit inside it. Scoped to `viewer`: a super-admin
+ * reads the whole table, an admin their school, a teacher their own classes'
+ * students. Banned students' rows are left out.
  */
-export async function listSessionsWithWorksheets(): Promise<PracticeReportSource[]> {
+export async function listSessionsWithWorksheets(
+  viewer?: StaffContext
+): Promise<PracticeReportSource[]> {
+  const conditions = [isNotNull(discussionSessions.worksheets)];
+  if (viewer) {
+    const scope = sessionScope(viewer);
+    if (scope) conditions.push(scope);
+    conditions.push(eq(users.banned, false));
+  }
+
   return db
     .select({
       id: discussionSessions.id,
@@ -111,7 +123,7 @@ export async function listSessionsWithWorksheets(): Promise<PracticeReportSource
     })
     .from(discussionSessions)
     .innerJoin(users, eq(users.id, discussionSessions.userId))
-    .where(isNotNull(discussionSessions.worksheets))
+    .where(and(...conditions))
     .orderBy(desc(discussionSessions.createdAt));
 }
 

@@ -5,6 +5,7 @@ import type {
   ContentLevel,
   PracticeReport,
   PracticeReportSource,
+  PracticeReportUser,
   PracticeReportWorksheet,
   PracticeScores,
   WorksheetExercise,
@@ -85,11 +86,15 @@ function readRuns(raw: unknown): {
 }
 
 /**
- * The admin practice report: one entry per stored worksheet, in the order the
- * sessions come in and the versions go from easiest to hardest. A worksheet
- * that cannot be read is skipped, so one bad row cannot hide the rest.
+ * The dashboard's practice report: one entry per stored worksheet, in the order
+ * the sessions come in and the versions go from easiest to hardest, plus the
+ * users in scope for the browser's filters. A worksheet that cannot be read is
+ * skipped, so one bad row cannot hide the rest.
  */
-export function buildPracticeReport(sources: PracticeReportSource[]): PracticeReport {
+export function buildPracticeReport(
+  sources: PracticeReportSource[],
+  users: PracticeReportUser[] = []
+): PracticeReport {
   const worksheets: PracticeReportWorksheet[] = [];
   for (const source of sources) {
     const stored = asRecord(source.worksheets);
@@ -116,5 +121,5 @@ export function buildPracticeReport(sources: PracticeReportSource[]): PracticeRe
       });
     }
   }
-  return { worksheets };
+  return { users, worksheets };
 }

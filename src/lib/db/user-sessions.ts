@@ -9,8 +9,7 @@ import {
   notInArray,
   or,
   sql,
-} from "drizzle-orm";
-import { db } from "@/lib/db";
+} from "drizzle-orm";import { db } from "@/lib/db";
 import { userSessions } from "@/lib/db/schema";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,10 +36,12 @@ export interface RegisterUserSessionParams {
 }
 
 /**
- * Records a new session for `userId` and ends the user's oldest sessions so
- * that at most `maxSessions` remain, the new one included. Returns the new
- * session's id, to be carried in the session's JWT, or null if the session
- * could not be recorded (the error is logged).
+ * Records a new session for `userId`. When `maxSessions` is above zero, the
+ * user's oldest sessions are ended so that at most `maxSessions` remain, the
+ * new one included; at or below zero there is no limit, and only expired
+ * sessions are removed. Returns the new session's id, to be carried in the
+ * session's JWT, or null if the session could not be recorded (the error is
+ * logged).
  */
 export async function registerUserSession({
   userId,
@@ -61,6 +62,20 @@ export async function registerUserSession({
       await tx
         .insert(userSessions)
         .values({ id: sessionId, userId, createdAt: startedAt, expiresAt });
+
+      if (maxSessions <= 0) {
+        // Unlimited: expired sessions still go, so they never pile up.
+        await tx
+          .delete(userSessions)
+          .where(
+            and(
+              eq(userSessions.userId, userId),
+              ne(userSessions.id, sessionId),
+              lte(userSessions.expiresAt, sql`now()`)
+            )
+          );
+        return;
+      }
 
       // The newest other sessions that are still within their lifetime.
       const keep = tx
@@ -104,10 +119,10 @@ export async function registerUserSession({
  * table has not been migrated yet), which is not a reason to sign the user out.
  */
 export async function isUserSessionActive(
-  sessionId: string,
+  sessionId: string | undefined,
   userId: string | undefined
 ): Promise<boolean | null> {
-  if (!userId || !UUID_PATTERN.test(sessionId)) return false;
+  if (!userId || !sessionId || !UUID_PATTERN.test(sessionId)) return false;
   try {
     const rows = await db
       .select({ id: userSessions.id })
