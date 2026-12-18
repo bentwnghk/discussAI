@@ -504,6 +504,7 @@ export default function PracticeReport({
             {classOptions.length > 0 && (
               <Select
                 value={filters.classId}
+                items={{ "": "All Classes", ...Object.fromEntries(classOptions.map((c) => [c.id, c.name] as const)) }}
                 onValueChange={(value) => patch({ classId: value ?? "" })}
               >
                 <SelectTrigger className="w-[150px]" aria-label="Class">

@@ -208,6 +208,7 @@ export function UsageTab({ viewer, focus, onOpenSession }: UsageTabProps) {
         )}
         <Select
           value={classId}
+          items={{ all: "All Classes", ...Object.fromEntries(classes.map((c) => [c.id, c.name] as const)) }}
           onValueChange={(v) => {
             setClassId(v ?? "all");
             setPage(1);
@@ -228,6 +229,7 @@ export function UsageTab({ viewer, focus, onOpenSession }: UsageTabProps) {
         {viewer.role === "super-admin" && (
           <Select
             value={schoolId}
+            items={{ all: "All Schools", ...Object.fromEntries(schools.map((s) => [s.id, s.name] as const)) }}
             onValueChange={(v) => {
               setSchoolId(v ?? "all");
               setPage(1);

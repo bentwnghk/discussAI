@@ -144,6 +144,8 @@ export function ClassesTab({ viewer, onViewStudents }: ClassesTabProps) {
   }
 
   const teachers = useTeachers();
+  const schools = useSchools(viewer.role === "super-admin");
+  const dialogTeachers = teachers.filter((t) => schoolId === "none" || t.schoolId === schoolId);
 
   return (
     <div className="space-y-4">
@@ -278,12 +280,21 @@ export function ClassesTab({ viewer, onViewStudents }: ClassesTabProps) {
             {viewer.role === "super-admin" && !editing && (
               <div className="space-y-1">
                 <Label>School</Label>
-                <Select value={schoolId} onValueChange={(v) => setSchoolId(v ?? "none")}>
+                <Select
+                  value={schoolId}
+                  items={{ none: "No school", ...Object.fromEntries(schools.map((s) => [s.id, s.name] as const)) }}
+                  onValueChange={(v) => setSchoolId(v ?? "none")}
+                >
                   <SelectTrigger size="sm" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SchoolOptions />
+                    <SelectItem value="none">No school</SelectItem>
+                    {schools.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -291,19 +302,24 @@ export function ClassesTab({ viewer, onViewStudents }: ClassesTabProps) {
             {viewer.role !== "teacher" && (
               <div className="space-y-1">
                 <Label>Teacher</Label>
-                <Select value={teacherId} onValueChange={(v) => setTeacherId(v ?? "none")}>
+                <Select
+                  value={teacherId}
+                  items={{
+                    none: "No teacher",
+                    ...Object.fromEntries(dialogTeachers.map((t) => [t.id, t.name || t.email || t.id] as const)),
+                  }}
+                  onValueChange={(v) => setTeacherId(v ?? "none")}
+                >
                   <SelectTrigger size="sm" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">No teacher</SelectItem>
-                    {teachers
-                      .filter((t) => schoolId === "none" || t.schoolId === schoolId)
-                      .map((t) => (
-                        <SelectItem key={t.id} value={t.id}>
-                          {t.name || t.email}
-                        </SelectItem>
-                      ))}
+                    {dialogTeachers.map((t) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        {t.name || t.email}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -329,9 +345,11 @@ export function ClassesTab({ viewer, onViewStudents }: ClassesTabProps) {
   );
 }
 
-function SchoolOptions() {
+/** The schools, for the class dialog's picker. Super-admins only: the API answers 403 to everyone else. */
+function useSchools(enabled: boolean) {
   const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
+    if (!enabled) return;
     (async () => {
       const res = await fetch("/api/admin/schools").catch(() => null);
       if (res?.ok) {
@@ -339,17 +357,8 @@ function SchoolOptions() {
         setSchools((data.schools || []).map((s: { id: string; name: string }) => ({ id: s.id, name: s.name })));
       }
     })();
-  }, []);
-  return (
-    <>
-      <SelectItem value="none">No school</SelectItem>
-      {schools.map((s) => (
-        <SelectItem key={s.id} value={s.id}>
-          {s.name}
-        </SelectItem>
-      ))}
-    </>
-  );
+  }, [enabled]);
+  return schools;
 }
 
 /** The teachers of the viewer's reach, for the class dialog's picker. */
@@ -505,7 +514,16 @@ function MembersDialog({ klass, onClose, onChanged }: MembersDialogProps) {
                 className="pl-9"
               />
             </div>
-            <Select value={picked} onValueChange={(v) => add(v ?? "none")}>
+            <Select
+              value={picked}
+              items={{
+                none: filtered.length === 0 ? "No students to add" : `${filtered.length} available`,
+                ...Object.fromEntries(
+                  filtered.slice(0, 50).map((s) => [s.id, s.name || s.email || s.id] as const)
+                ),
+              }}
+              onValueChange={(v) => add(v ?? "none")}
+            >
               <SelectTrigger size="sm" className="w-[180px]">
                 <SelectValue placeholder="Pick and add" />
               </SelectTrigger>

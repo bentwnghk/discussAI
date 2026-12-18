@@ -193,6 +193,7 @@ export function UsersTab({ viewer, focus, onViewUserData }: UsersTabProps) {
         </Select>
         <Select
           value={classFilter}
+          items={{ all: "All Classes", ...Object.fromEntries(classes.map((c) => [c.id, c.name] as const)) }}
           onValueChange={(v) => {
             setClassFilter(v ?? "all");
             setPage(1);
@@ -213,6 +214,11 @@ export function UsersTab({ viewer, focus, onViewUserData }: UsersTabProps) {
         {isSuperAdmin && (
           <Select
             value={schoolFilter}
+            items={{
+              all: "All Schools",
+              none: "No School",
+              ...Object.fromEntries(schools.map((s) => [s.id, s.name] as const)),
+            }}
             onValueChange={(v) => {
               setSchoolFilter(v ?? "all");
               setClassFilter("all");
@@ -320,6 +326,12 @@ export function UsersTab({ viewer, focus, onViewUserData }: UsersTabProps) {
                             manageable ? (
                               <Select
                                 value={user.schoolId ?? "none"}
+                                // Base UI renders the raw value in the trigger
+                                // unless the root maps values to labels.
+                                items={{
+                                  none: "No School",
+                                  ...Object.fromEntries(schools.map((s) => [s.id, s.name] as const)),
+                                }}
                                 onValueChange={(v) => changeSchool(user, v ?? (user.schoolId ?? "none"))}
                               >
                                 <SelectTrigger size="sm" className="w-[170px] max-w-full">
